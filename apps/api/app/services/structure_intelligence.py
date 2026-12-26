@@ -1,16 +1,29 @@
-"""Local deterministic protein structure analysis engine (pure Python).
+"""Local deterministic protein structure analysis engine.
 
 Features:
 - PDB (`ATOM`) and mmCIF (`_atom_site`) CA atom parsing.
 - Explicit separation of AlphaFold/predicted `pLDDT` vs. experimental X-ray B-factors.
 - Chain-aware `intra_chain` vs. `inter_chain` CA-CA contact analysis.
+- Optional SciPy `cKDTree` spatial neighbor acceleration with exact pure-Python fallback.
+- Reusable `StructureIndex` for O(log N + k) multi-mutation neighborhood queries.
 - Exact rigid-body Kabsch superposition RMSD (3x3 symmetric Jacobi, zero numpy).
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
+
+try:
+    import numpy as _np
+    from scipy.spatial import cKDTree as _cKDTree
+
+    _HAS_CKDTREE = True
+except ImportError:  # pragma: no cover - optional acceleration
+    _np = None  # type: ignore[assignment]
+    _cKDTree = None  # type: ignore[assignment]
+    _HAS_CKDTREE = False
 
 THREE_TO_ONE: dict[str, str] = {
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
@@ -153,6 +166,242 @@ def _euclid(a: tuple[float, float, float], b: tuple[float, float, float]) -> flo
     return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
 
 
+def _compute_quality_distribution(vals: list[float], resolved_bfactor_mode: str) -> dict[str, Any]:
+    n = len(vals)
+    sorted_vals = sorted(vals)
+    median = (
+        sorted_vals[n // 2]
+        if n % 2 == 1
+        else 0.5 * (sorted_vals[n // 2 - 1] + sorted_vals[n // 2])
+    )
+    if resolved_bfactor_mode == "plddt":
+        very_high = sum(1 for s in vals if s >= 90.0)
+        confident = sum(1 for s in vals if 70.0 <= s < 90.0)
+        low = sum(1 for s in vals if 50.0 <= s < 70.0)
+        very_low = sum(1 for s in vals if s < 50.0)
+        return {
+            "metric_type": "plddt",
+            "mean_plddt": round(sum(vals) / n, 2),
+            "median_plddt": round(median, 2),
+            "fraction_very_high_ge_90": round(very_high / n, 4),
+            "fraction_confident_70_90": round(confident / n, 4),
+            "fraction_low_50_70": round(low / n, 4),
+            "fraction_very_low_lt_50": round(very_low / n, 4),
+        }
+    return {
+        "metric_type": "experimental_bfactor",
+        "confidence_note": "Experimental crystallographic B-factors reflect atomic displacement/flexibility, NOT AlphaFold pLDDT confidence.",
+        "mean_bfactor": round(sum(vals) / n, 2),
+        "median_bfactor": round(median, 2),
+        "min_bfactor": round(sorted_vals[0], 2),
+        "max_bfactor": round(sorted_vals[-1], 2),
+    }
+
+
+@dataclass
+class StructureIndex:
+    """Reusable parsed structure & spatial index for fast repeated residue queries."""
+
+    format: str
+    chains: list[str]
+    ca_atoms: list[dict[str, Any]]
+    coords: list[tuple[float, float, float]]
+    quality_distribution: dict[str, Any]
+    atom_lookup: dict[tuple[str, int], int]
+    tree: Any = None  # optional scipy.spatial.cKDTree
+
+    def query_residue_context(
+        self,
+        focus_residue: int,
+        focus_chain: str | None = None,
+        contact_cutoff_angstrom: float = 8.0,
+    ) -> dict[str, Any] | None:
+        """Query exact CA neighborhood around a residue in O(log N + k) when cKDTree is available."""
+        target_chain = focus_chain or self.chains[0]
+        target_idx = self.atom_lookup.get((target_chain, focus_residue))
+        if target_idx is None:
+            return None
+        target = self.ca_atoms[target_idx]
+        t_coord = self.coords[target_idx]
+
+        if self.tree is not None:
+            candidate_indices = sorted(self.tree.query_ball_point(t_coord, r=contact_cutoff_angstrom))
+        else:
+            candidate_indices = range(len(self.ca_atoms))
+
+        neighbors: list[dict[str, Any]] = []
+        for idx in candidate_indices:
+            if idx == target_idx:
+                continue
+            atom = self.ca_atoms[idx]
+            if atom["res_seq"] == target["res_seq"] and atom["chain"] == target["chain"]:
+                continue
+            d = _euclid(t_coord, self.coords[idx])
+            if d <= contact_cutoff_angstrom:
+                neighbors.append({
+                    "res_seq": atom["res_seq"],
+                    "res_name": atom["res_name"],
+                    "chain": atom["chain"],
+                    "same_chain": atom["chain"] == target["chain"],
+                    "distance_angstrom": round(d, 3),
+                })
+
+        neighbors.sort(key=lambda x: x["distance_angstrom"])
+        return {
+            "residue": target,
+            "neighbor_count": len(neighbors),
+            "intra_chain_neighbors": sum(1 for nb in neighbors if nb["same_chain"]),
+            "inter_chain_neighbors": sum(1 for nb in neighbors if not nb["same_chain"]),
+            "neighbors": neighbors[:20],
+        }
+
+
+def build_structure_index(
+    pdb_text: str,
+    *,
+    bfactor_mode: str = "auto",
+    structure_format: str = "auto",
+) -> StructureIndex:
+    """Parse structure text once and build an optional SciPy cKDTree spatial index."""
+    resolved_fmt, ca_atoms = parse_structure_ca_atoms(pdb_text, fmt=structure_format)
+    if not ca_atoms:
+        raise ValueError(f"No CA ATOM records found in {resolved_fmt.upper()} input.")
+
+    resolved_bfactor_mode = detect_bfactor_mode(pdb_text, requested_mode=bfactor_mode)
+    chains = sorted({a["chain"] for a in ca_atoms})
+    vals = [a["bfactor"] for a in ca_atoms]
+    quality_summary = _compute_quality_distribution(vals, resolved_bfactor_mode)
+    coords = [(a["x"], a["y"], a["z"]) for a in ca_atoms]
+
+    # Preserve first-occurrence lookup semantics matching `next(...)`.
+    atom_lookup: dict[tuple[str, int], int] = {}
+    for idx, atom in enumerate(ca_atoms):
+        key = (atom["chain"], atom["res_seq"])
+        if key not in atom_lookup:
+            atom_lookup[key] = idx
+
+    tree = None
+    if _HAS_CKDTREE and len(coords) >= 1:
+        tree = _cKDTree(_np.asarray(coords, dtype=_np.float64))
+
+    return StructureIndex(
+        format=resolved_fmt,
+        chains=chains,
+        ca_atoms=ca_atoms,
+        coords=coords,
+        quality_distribution=quality_summary,
+        atom_lookup=atom_lookup,
+        tree=tree,
+    )
+
+
+def _compute_contacts_ckdtree(
+    index: StructureIndex,
+    contact_cutoff_angstrom: float,
+    min_seq_separation: int,
+) -> tuple[int, int, list[dict[str, Any]], list[dict[str, Any]]]:
+    """Compute exact chain-aware contacts using SciPy cKDTree `query_pairs`."""
+    pairs = index.tree.query_pairs(r=contact_cutoff_angstrom, output_type="ndarray")
+    intra_count = 0
+    inter_count = 0
+    intra_pairs: list[dict[str, Any]] = []
+    inter_pairs: list[dict[str, Any]] = []
+
+    if len(pairs) == 0:
+        return 0, 0, intra_pairs, inter_pairs
+
+    # Preserve deterministic (i, j) lexicographic order matching reference loops.
+    # query_pairs returns i < j; sort by (i, j) only when emitting samples/exact order.
+    order = _np.lexsort((pairs[:, 1], pairs[:, 0]))
+    sorted_pairs = pairs[order]
+
+    coords_arr = index.tree.data
+    diffs = coords_arr[sorted_pairs[:, 0]] - coords_arr[sorted_pairs[:, 1]]
+    dists = _np.sqrt(_np.sum(diffs * diffs, axis=1))
+
+    ca_atoms = index.ca_atoms
+    for k in range(len(sorted_pairs)):
+        i = int(sorted_pairs[k, 0])
+        j = int(sorted_pairs[k, 1])
+        ai = ca_atoms[i]
+        aj = ca_atoms[j]
+        same_chain = ai["chain"] == aj["chain"]
+        if same_chain and abs(aj["res_seq"] - ai["res_seq"]) < min_seq_separation:
+            continue
+        d = float(dists[k])
+        if d <= contact_cutoff_angstrom:
+            if same_chain:
+                intra_count += 1
+                if len(intra_pairs) < 500:
+                    intra_pairs.append({
+                        "chain": ai["chain"],
+                        "res_a": ai["res_seq"],
+                        "res_b": aj["res_seq"],
+                        "distance_angstrom": round(d, 3),
+                    })
+            else:
+                inter_count += 1
+                if len(inter_pairs) < 500:
+                    inter_pairs.append({
+                        "chain_a": ai["chain"],
+                        "res_a": ai["res_seq"],
+                        "chain_b": aj["chain"],
+                        "res_b": aj["res_seq"],
+                        "distance_angstrom": round(d, 3),
+                    })
+
+    return intra_count, inter_count, intra_pairs, inter_pairs
+
+
+def _compute_contacts_bruteforce(
+    index: StructureIndex,
+    contact_cutoff_angstrom: float,
+    min_seq_separation: int,
+) -> tuple[int, int, list[dict[str, Any]], list[dict[str, Any]]]:
+    """Pure-Python fallback for chain-aware contacts when SciPy is unavailable."""
+    ca_atoms = index.ca_atoms
+    coords = index.coords
+    n = len(ca_atoms)
+    intra_count = 0
+    inter_count = 0
+    intra_pairs: list[dict[str, Any]] = []
+    inter_pairs: list[dict[str, Any]] = []
+
+    for i in range(n):
+        ai = ca_atoms[i]
+        ci = coords[i]
+        chain_i = ai["chain"]
+        res_i = ai["res_seq"]
+        for j in range(i + 1, n):
+            aj = ca_atoms[j]
+            same_chain = chain_i == aj["chain"]
+            if same_chain and abs(aj["res_seq"] - res_i) < min_seq_separation:
+                continue
+            d = _euclid(ci, coords[j])
+            if d <= contact_cutoff_angstrom:
+                if same_chain:
+                    intra_count += 1
+                    if len(intra_pairs) < 500:
+                        intra_pairs.append({
+                            "chain": chain_i,
+                            "res_a": res_i,
+                            "res_b": aj["res_seq"],
+                            "distance_angstrom": round(d, 3),
+                        })
+                else:
+                    inter_count += 1
+                    if len(inter_pairs) < 500:
+                        inter_pairs.append({
+                            "chain_a": chain_i,
+                            "res_a": res_i,
+                            "chain_b": aj["chain"],
+                            "res_b": aj["res_seq"],
+                            "distance_angstrom": round(d, 3),
+                        })
+
+    return intra_count, inter_count, intra_pairs, inter_pairs
+
+
 def inspect_pdb_structure(
     pdb_text: str,
     contact_cutoff_angstrom: float = 8.0,
@@ -162,117 +411,34 @@ def inspect_pdb_structure(
     bfactor_mode: str = "auto",
     structure_format: str = "auto",
 ) -> dict[str, Any]:
-    resolved_fmt, ca_atoms = parse_structure_ca_atoms(pdb_text, fmt=structure_format)
-    if not ca_atoms:
-        raise ValueError(f"No CA ATOM records found in {resolved_fmt.upper()} input.")
-
-    resolved_bfactor_mode = detect_bfactor_mode(pdb_text, requested_mode=bfactor_mode)
-    chains = sorted({a["chain"] for a in ca_atoms})
-    vals = [a["bfactor"] for a in ca_atoms]
-    n = len(vals)
-    sorted_vals = sorted(vals)
-    median = (
-        sorted_vals[n // 2]
-        if n % 2 == 1
-        else 0.5 * (sorted_vals[n // 2 - 1] + sorted_vals[n // 2])
+    index = build_structure_index(
+        pdb_text,
+        bfactor_mode=bfactor_mode,
+        structure_format=structure_format,
     )
-
-    if resolved_bfactor_mode == "plddt":
-        very_high = sum(1 for s in vals if s >= 90.0)
-        confident = sum(1 for s in vals if 70.0 <= s < 90.0)
-        low = sum(1 for s in vals if 50.0 <= s < 70.0)
-        very_low = sum(1 for s in vals if s < 50.0)
-        quality_summary: dict[str, Any] = {
-            "metric_type": "plddt",
-            "mean_plddt": round(sum(vals) / n, 2),
-            "median_plddt": round(median, 2),
-            "fraction_very_high_ge_90": round(very_high / n, 4),
-            "fraction_confident_70_90": round(confident / n, 4),
-            "fraction_low_50_70": round(low / n, 4),
-            "fraction_very_low_lt_50": round(very_low / n, 4),
-        }
+    if index.tree is not None:
+        intra_count, inter_count, intra_pairs, inter_pairs = _compute_contacts_ckdtree(
+            index, contact_cutoff_angstrom, min_seq_separation
+        )
     else:
-        quality_summary = {
-            "metric_type": "experimental_bfactor",
-            "confidence_note": "Experimental crystallographic B-factors reflect atomic displacement/flexibility, NOT AlphaFold pLDDT confidence.",
-            "mean_bfactor": round(sum(vals) / n, 2),
-            "median_bfactor": round(median, 2),
-            "min_bfactor": round(sorted_vals[0], 2),
-            "max_bfactor": round(sorted_vals[-1], 2),
-        }
-
-    # Chain-aware intra-chain vs inter-chain contacts
-    coords = [(a["x"], a["y"], a["z"]) for a in ca_atoms]
-    intra_count = 0
-    inter_count = 0
-    intra_pairs: list[dict[str, Any]] = []
-    inter_pairs: list[dict[str, Any]] = []
-
-    for i in range(n):
-        ai = ca_atoms[i]
-        for j in range(i + 1, n):
-            aj = ca_atoms[j]
-            same_chain = ai["chain"] == aj["chain"]
-            if same_chain and abs(aj["res_seq"] - ai["res_seq"]) < min_seq_separation:
-                continue
-            d = _euclid(coords[i], coords[j])
-            if d <= contact_cutoff_angstrom:
-                if same_chain:
-                    intra_count += 1
-                    if len(intra_pairs) < 500:
-                        intra_pairs.append({
-                            "chain": ai["chain"],
-                            "res_a": ai["res_seq"],
-                            "res_b": aj["res_seq"],
-                            "distance_angstrom": round(d, 3),
-                        })
-                else:
-                    inter_count += 1
-                    if len(inter_pairs) < 500:
-                        inter_pairs.append({
-                            "chain_a": ai["chain"],
-                            "res_a": ai["res_seq"],
-                            "chain_b": aj["chain"],
-                            "res_b": aj["res_seq"],
-                            "distance_angstrom": round(d, 3),
-                        })
+        intra_count, inter_count, intra_pairs, inter_pairs = _compute_contacts_bruteforce(
+            index, contact_cutoff_angstrom, min_seq_separation
+        )
 
     residue_context = None
     if focus_residue is not None:
-        target_chain = focus_chain or chains[0]
-        target = next(
-            (a for a in ca_atoms if a["res_seq"] == focus_residue and a["chain"] == target_chain),
-            None,
+        residue_context = index.query_residue_context(
+            focus_residue=focus_residue,
+            focus_chain=focus_chain,
+            contact_cutoff_angstrom=contact_cutoff_angstrom,
         )
-        if target is not None:
-            t_coord = (target["x"], target["y"], target["z"])
-            neighbors = [
-                {
-                    "res_seq": a["res_seq"],
-                    "res_name": a["res_name"],
-                    "chain": a["chain"],
-                    "same_chain": a["chain"] == target["chain"],
-                    "distance_angstrom": round(_euclid(t_coord, (a["x"], a["y"], a["z"])), 3),
-                }
-                for a in ca_atoms
-                if not (a["res_seq"] == target["res_seq"] and a["chain"] == target["chain"])
-                and _euclid(t_coord, (a["x"], a["y"], a["z"])) <= contact_cutoff_angstrom
-            ]
-            neighbors.sort(key=lambda x: x["distance_angstrom"])
-            residue_context = {
-                "residue": target,
-                "neighbor_count": len(neighbors),
-                "intra_chain_neighbors": sum(1 for nb in neighbors if nb["same_chain"]),
-                "inter_chain_neighbors": sum(1 for nb in neighbors if not nb["same_chain"]),
-                "neighbors": neighbors[:20],
-            }
 
     return {
-        "source": f"local_{resolved_fmt}_analysis",
-        "format": resolved_fmt,
-        "chains": chains,
-        "ca_residue_count": n,
-        "quality_distribution": quality_summary,
+        "source": f"local_{index.format}_analysis",
+        "format": index.format,
+        "chains": index.chains,
+        "ca_residue_count": len(index.ca_atoms),
+        "quality_distribution": index.quality_distribution,
         "contacts": {
             "cutoff_angstrom": contact_cutoff_angstrom,
             "min_seq_separation": min_seq_separation,

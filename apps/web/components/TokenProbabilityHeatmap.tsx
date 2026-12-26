@@ -30,25 +30,37 @@ export function TokenProbabilityHeatmap({
 
   if (!adapterConfigured || !matrix || !positions || positions.length === 0) {
     return (
-      <div className="wb-slot" style={{ minHeight: 164 }}>
-        <strong>20 × L Positional Token Probability Heatmap</strong>
-        <p>
-          Awaiting real ESM-2 masked-language-model probabilities. Enable{" "}
-          <code>HELIX_ENABLE_LOCAL_ESM=true</code> on the backend with{" "}
-          <code>torch</code> + <code>transformers</code> to populate this heatmap.
-        </p>
-        <span className="pill wb-badge-miss">adapter_configured=false · NO SYNTHETIC MATRIX</span>
+      <div
+        className="msg-box"
+        style={{
+          padding: "16px 18px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <strong style={{ color: "var(--text)", fontFamily: "var(--font-body)", fontSize: 13 }}>
+            20 × L Positional Token Probability Matrix
+          </strong>
+          <span className="status-warn" style={{ fontSize: 11.5 }}>
+            ▲ adapter_configured = false · No synthetic matrix generated
+          </span>
+        </div>
+        <span style={{ color: "var(--muted)", fontSize: 12 }}>
+          Enable <code>HELIX_ENABLE_LOCAL_ESM=true</code> with PyTorch + Transformers on a GPU backend to populate real masked-language-model probabilities.
+        </span>
       </div>
     );
   }
 
   return (
-    <div style={{ background: "#091321", border: "1px solid #24364d", borderRadius: 10, padding: 14 }}>
+    <div style={{ background: "#070c14", border: "1px solid var(--line)", borderRadius: 6, padding: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
-        <strong style={{ font: "500 13px 'DM Mono', monospace", color: "var(--cyan)" }}>
+        <strong style={{ fontSize: 12.5, color: "var(--cyan-bright)", fontFamily: "var(--font-mono)" }}>
           Positional Token Probabilities (20 × {positions.length})
         </strong>
-        <span className="muted" style={{ font: "11px 'DM Mono', monospace" }}>
+        <span style={{ fontSize: 11.5, color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
           {hoverInfo ?? "Hover any cell to inspect P(aa | position)"}
         </span>
       </div>
@@ -66,7 +78,7 @@ export function TokenProbabilityHeatmap({
           {positions.map((pos) => (
             <div
               key={`pos-${pos}`}
-              style={{ font: "9px 'DM Mono', monospace", color: "var(--muted)", textAlign: "center" }}
+              style={{ font: "9px 'JetBrains Mono', monospace", color: "var(--muted)", textAlign: "center" }}
             >
               {pos}
             </div>
@@ -75,7 +87,7 @@ export function TokenProbabilityHeatmap({
             <div key={`row-${aa}`} style={{ display: "contents" }}>
               <div
                 style={{
-                  font: "600 10px 'DM Mono', monospace",
+                  font: "600 10px 'JetBrains Mono', monospace",
                   color: "var(--text)",
                   display: "flex",
                   alignItems: "center",
@@ -108,7 +120,7 @@ export function TokenProbabilityHeatmap({
         </div>
       </div>
 
-      <div className="muted" style={{ marginTop: 8, fontSize: 10, fontFamily: "'DM Mono', monospace" }}>
+      <div style={{ marginTop: 8, fontSize: 10.5, color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
         Low (purple) → High (yellow) probability · White border marks wildtype residue.
       </div>
     </div>

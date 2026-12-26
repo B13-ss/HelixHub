@@ -12,6 +12,7 @@ from collections import Counter
 from typing import Any
 
 from app.biophysics import (
+    BLOSUM62,
     KYTE_DOOLITTLE,
     blosum62_score,
     compute_biophysics,
@@ -23,6 +24,7 @@ from helix.sequence import STANDARD_AA
 STANDARD_ALPHABET = sorted(STANDARD_AA)
 
 # Curated local regex motif hints (PROSITE-style). Distinct from InterPro/Pfam calls.
+# Max match span across all patterns below: PS00028 -> C.{2,4}C.{12}H.{3,5}H = 25 residues.
 LOCAL_MOTIF_PATTERNS: list[dict[str, str]] = [
     {"id": "PS00001", "name": "N-glycosylation site", "pattern": r"(?=(N[^P][ST][^P]))"},
     {"id": "PS00005", "name": "PKC phosphorylation site", "pattern": r"(?=([ST].[RK]))"},
@@ -30,6 +32,18 @@ LOCAL_MOTIF_PATTERNS: list[dict[str, str]] = [
     {"id": "PS00016", "name": "RGD cell attachment motif", "pattern": r"RGD"},
     {"id": "PS00017", "name": "ATP/GTP-binding P-loop (Walker A)", "pattern": r"[AG].{4}GK[ST]"},
     {"id": "PS00028", "name": "C2H2 zinc-finger hint", "pattern": r"C.{2,4}C.{12}H.{3,5}H"},
+]
+
+MAX_MOTIF_SPAN = 25
+_COMPILED_MOTIFS: list[tuple[str, str, re.Pattern[str]]] = [
+    (m["id"], m["name"], re.compile(m["pattern"])) for m in LOCAL_MOTIF_PATTERNS
+]
+
+# Precomputed integer BLOSUM62 table for fast exact Needleman-Wunsch alignment.
+_B62_CHARS = "ARNDCQEGHILKMFPSTWYV"
+_AA_TO_IDX: dict[str, int] = {ch: idx for idx, ch in enumerate(_B62_CHARS)}
+_B62_ROW_TABLE: list[list[int]] = [
+    [BLOSUM62[(a, b)] for b in _B62_CHARS] for a in _B62_CHARS
 ]
 
 
@@ -86,18 +100,52 @@ def sliding_window_charge(sequence: str, window: int = 11, ph: float = 7.0) -> l
 
 def find_local_motifs(sequence: str) -> list[dict[str, Any]]:
     hits: list[dict[str, Any]] = []
-    for motif in LOCAL_MOTIF_PATTERNS:
-        regex = re.compile(motif["pattern"])
+    for motif_id, motif_name, regex in _COMPILED_MOTIFS:
         for match in regex.finditer(sequence):
             matched_seq = match.group(1) if match.lastindex else match.group(0)
             hits.append({
-                "id": motif["id"],
-                "name": motif["name"],
+                "id": motif_id,
+                "name": motif_name,
                 "start": match.start() + 1,
                 "end": match.start() + len(matched_seq),
                 "matched": matched_seq,
                 "source": "local_regex_scan",
             })
+    return sorted(hits, key=lambda h: (h["start"], h["id"]))
+
+
+def find_local_motifs_around(
+    sequence: str,
+    position: int,
+    margin: int = MAX_MOTIF_SPAN,
+) -> list[dict[str, Any]]:
+    """Exact local motif scan returning all motifs overlapping 1-based `position`.
+
+    Because every pattern in `LOCAL_MOTIF_PATTERNS` has span <= MAX_MOTIF_SPAN (25),
+    a single-residue substitution at `position` can only create or destroy motifs
+    that overlap `position` and lie strictly within [position - margin, position + margin].
+    """
+    n = len(sequence)
+    if position < 1 or position > n:
+        return []
+    scan_left = max(0, position - 1 - margin)
+    scan_right = min(n, position + margin)
+    sub = sequence[scan_left:scan_right]
+    hits: list[dict[str, Any]] = []
+    for motif_id, motif_name, regex in _COMPILED_MOTIFS:
+        for match in regex.finditer(sub):
+            matched_seq = match.group(1) if match.lastindex else match.group(0)
+            start_1 = scan_left + match.start() + 1
+            end_1 = start_1 + len(matched_seq) - 1
+            if start_1 <= position <= end_1:
+                hits.append({
+                    "id": motif_id,
+                    "name": motif_name,
+                    "start": start_1,
+                    "end": end_1,
+                    "matched": matched_seq,
+                    "source": "local_regex_scan",
+                })
     return sorted(hits, key=lambda h: (h["start"], h["id"]))
 
 
@@ -144,7 +192,13 @@ def find_low_complexity_regions(
 def needleman_wunsch_align(
     seq_a: str, seq_b: str, gap_penalty: int = -4
 ) -> dict[str, Any]:
-    """Exact global pairwise alignment using BLOSUM62 and linear gap penalty."""
+    """Exact global pairwise alignment using BLOSUM62 and linear gap penalty.
+
+    Uses O(m) rolling score rows, a compact 1-byte-per-cell bytearray traceback
+    matrix, and precomputed integer BLOSUM62 row lookups to cut memory and
+    eliminate per-cell dictionary hashing while preserving exact tie-breaking
+    and traceback equivalence with the reference implementation.
+    """
     n, m = len(seq_a), len(seq_b)
     if n == 0 or m == 0:
         raise ValueError("Both sequences must be non-empty for alignment.")
@@ -153,41 +207,54 @@ def needleman_wunsch_align(
     if n * m > 4_000_000:
         raise ValueError("Sequences too large for in-memory Needleman-Wunsch (max n*m = 4,000,000).")
 
-    score = [[0] * (m + 1) for _ in range(n + 1)]
-    trace = [[0] * (m + 1) for _ in range(n + 1)]  # 1=diag, 2=up, 3=left
+    stride = m + 1
+    # Compact traceback: 1=diag, 2=up, 3=left (1 byte per cell)
+    trace = bytearray((n + 1) * stride)
+    for i in range(1, n + 1):
+        trace[i * stride] = 2
+    trace[1:stride] = bytes([3]) * m
+
+    prev_s = [j * gap_penalty for j in range(stride)]
+    curr_s = [0] * stride
+
+    # Pre-encode sequence B indices for fast inner loop lookup
+    idx_b = [_AA_TO_IDX[ch] for ch in seq_b]
+    b62_rows = _B62_ROW_TABLE
+    gp = gap_penalty
 
     for i in range(1, n + 1):
-        score[i][0] = i * gap_penalty
-        trace[i][0] = 2
-    for j in range(1, m + 1):
-        score[0][j] = j * gap_penalty
-        trace[0][j] = 3
+        row_b62 = b62_rows[_AA_TO_IDX[seq_a[i - 1]]]
+        row_offset = i * stride
+        curr_val = i * gp
+        curr_s[0] = curr_val
+        left = curr_val
+        diag_prev = prev_s[0]
 
-    for i in range(1, n + 1):
-        aa_a = seq_a[i - 1]
-        row_s = score[i]
-        prev_s = score[i - 1]
-        row_t = trace[i]
-        for j in range(1, m + 1):
-            aa_b = seq_b[j - 1]
-            diag = prev_s[j - 1] + blosum62_score(aa_a, aa_b)
-            up = prev_s[j] + gap_penalty
-            left = row_s[j - 1] + gap_penalty
-            if diag >= up and diag >= left:
-                row_s[j] = diag
-                row_t[j] = 1
-            elif up >= left:
-                row_s[j] = up
-                row_t[j] = 2
+        for j in range(1, stride):
+            up_val = prev_s[j]
+            diag = diag_prev + row_b62[idx_b[j - 1]]
+            up = up_val + gp
+            left_cand = left + gp
+            diag_prev = up_val
+
+            if diag >= up and diag >= left_cand:
+                left = diag
+                trace[row_offset + j] = 1
+            elif up >= left_cand:
+                left = up
+                trace[row_offset + j] = 2
             else:
-                row_s[j] = left
-                row_t[j] = 3
+                left = left_cand
+                trace[row_offset + j] = 3
+            curr_s[j] = left
+
+        prev_s, curr_s = curr_s, prev_s
 
     aln_a: list[str] = []
     aln_b: list[str] = []
     i, j = n, m
     while i > 0 or j > 0:
-        move = trace[i][j]
+        move = trace[i * stride + j]
         if move == 1:
             aln_a.append(seq_a[i - 1])
             aln_b.append(seq_b[j - 1])
@@ -214,7 +281,7 @@ def needleman_wunsch_align(
     coverage = aligned_pairs / max(n, m)
 
     return {
-        "alignment_score": score[n][m],
+        "alignment_score": prev_s[m],
         "alignment_length": aln_len,
         "identical_positions": identical,
         "similar_positions": similar,

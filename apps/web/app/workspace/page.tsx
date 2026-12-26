@@ -3,38 +3,39 @@ import { AnalysisWorkspace } from "@/components/AnalysisWorkspace";
 
 export default function WorkspacePage() {
   return (
-    <main className="shell">
-      <nav className="nav">
+    <main className="shell-wide">
+      <header className="topbar">
         <Link className="brand" href="/">
-          <span className="brand-mark">H</span> helixhub
+          HelixHub
         </Link>
-        <div className="nav-links">
-          <Link href="/">Home</Link>
-          <Link href="/workspace" style={{ color: "var(--cyan)" }}>
+        <nav className="nav-links" aria-label="Primary navigation">
+          <Link href="/">Overview</Link>
+          <Link href="/#models">Models</Link>
+          <Link href="/workspace" className="active">
             Workspace
           </Link>
-          <a href="http://localhost:8000/docs" target="_blank" rel="noreferrer">
-            API ↗
+          <a href="/api/v1/models" target="_blank" rel="noreferrer">
+            API
           </a>
-        </div>
-      </nav>
-
-      <header className="wb-header">
-        <div>
-          <div className="eyebrow">Interactive analysis workbench</div>
-          <h1>Protein Analysis Workspace</h1>
-          <p className="muted">
-            Pre-flight validation, SHA-256 MSA cache lookup, point mutation staging, and worker-ready visualization slots.
-          </p>
-        </div>
-        <span className="pill">v0.1 · API connected</span>
+        </nav>
+        <Link className="btn btn-sm" href="/">
+          Back to Overview
+        </Link>
       </header>
 
       <AnalysisWorkspace />
 
       <footer className="footer">
-        <span>HELIXHUB · PROTEIN BIOINFORMATICS</span>
-        <span>Open science, careful engineering.</span>
+        <span>HelixHub · Computational Protein Intelligence</span>
+        <div className="footer-links">
+          <Link href="/">Overview</Link>
+          <a href="/api/v1/models" target="_blank" rel="noreferrer">
+            Model Registry JSON
+          </a>
+          <a href="/api/health" target="_blank" rel="noreferrer">
+            Health
+          </a>
+        </div>
       </footer>
     </main>
   );

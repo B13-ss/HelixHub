@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export type Model = {
   id: string;
@@ -68,6 +68,7 @@ export type MutationDelta = {
   delta_charge_ph7: number;
   polarity_change: string;
   volume_class_change: string;
+  blosum62_score?: number;
   note: string;
 };
 
@@ -200,9 +201,10 @@ export async function lookupMsaCache(
   sha256: string,
   bundle = "uniref90_mgnify_pdb",
 ): Promise<MsaCacheLookupResult> {
-  const url = new URL(`${API_URL}/api/v1/msa/cache/${encodeURIComponent(sha256)}`);
-  url.searchParams.set("database_bundle", bundle);
-  const response = await fetch(url.toString(), { cache: "no-store" });
+  const qs = new URLSearchParams({ database_bundle: bundle }).toString();
+  const response = await fetch(`${API_URL}/api/v1/msa/cache/${encodeURIComponent(sha256)}?${qs}`, {
+    cache: "no-store",
+  });
   return parseJsonOrThrow<MsaCacheLookupResult>(response);
 }
 
@@ -212,12 +214,14 @@ export async function uploadMsaArtifact(
   bundle = "uniref90_mgnify_pdb",
   apiKey?: string,
 ): Promise<MsaCacheLookupResult> {
-  const url = new URL(`${API_URL}/api/v1/msa/cache/${encodeURIComponent(sha256)}/upload`);
-  url.searchParams.set("database_bundle", bundle);
+  const qs = new URLSearchParams({ database_bundle: bundle }).toString();
   const form = new FormData();
   form.append("file", file);
   const headers: HeadersInit = apiKey?.trim() ? { "X-API-Key": apiKey.trim() } : {};
-  const response = await fetch(url.toString(), { method: "POST", headers, body: form });
+  const response = await fetch(
+    `${API_URL}/api/v1/msa/cache/${encodeURIComponent(sha256)}/upload?${qs}`,
+    { method: "POST", headers, body: form },
+  );
   return parseJsonOrThrow<MsaCacheLookupResult>(response);
 }
 
