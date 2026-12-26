@@ -46,3 +46,14 @@ This guide deploys the full HelixHub stack in ~10 minutes with zero recurring co
 When `HELIX_UPLOAD_API_KEY` is set on Render:
 - Read, validation, biophysics, and AlphaFold DB proxy routes stay **public**.
 - `POST /api/v1/msa/cache/{sha256}/upload` requires the matching `X-API-Key` header (entered in Panel A or passed via `HelixClient(..., api_key="...")`).
+
+
+## Render PostgreSQL deployment
+
+1. Create or open the PostgreSQL database in the same Render region as `helixhub-api` (the Blueprint currently uses `oregon`).
+2. In the database page, open **Connect** and copy the **Internal Database URL**. Do not use the external URL for a service running in the same Render region.
+3. Open `helixhub-api` → **Environment** and set `DATABASE_URL` to that internal URL. The API normalizes Render's `postgres://` / `postgresql://` scheme to SQLAlchemy's `postgresql+asyncpg://` driver automatically.
+4. Save and deploy. The startup sequence retries temporary database availability failures and emits a clear error after the retry window.
+5. Keep the database and web service in the same region; the service's health check is `/health`.
+
+Never commit the database URL or credentials to Git. If you already have a Render database, reuse its Internal Database URL rather than creating another database.
