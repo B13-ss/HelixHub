@@ -85,7 +85,7 @@ class TestOptimizationAndReliability(unittest.TestCase):
         import ast
         from pathlib import Path
 
-        src = Path("apps/api/app/api/routes/jobs.py").read_text(encoding="utf-8")
+        src = (Path(__file__).resolve().parents[1] / "app/api/routes/jobs.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
         ns: dict = {"csv": csv, "io": io, "Any": object}
         for node in tree.body:
