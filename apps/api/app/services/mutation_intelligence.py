@@ -1,11 +1,11 @@
-"""Unified Mutation Intelligence Engine for HelixHub.
+"""Unified Mutation Intelligence Engine for HelixHub (incremental architecture).
 
 Integrates:
 1. Reference sequence validation & mutation notation parsing (e.g. "R78W", "K4R").
 2. Wildtype vs. Mutant reconstruction & flanking sequence context.
-3. Exact biophysical deltas + BLOSUM62 substitution scores.
-4. Motif gain/loss audit (local PROSITE-style regex scan).
-5. Optional structural neighborhood context (PDB/mmCIF, chain-aware).
+3. Exact incremental biophysical deltas + BLOSUM62 substitution scores.
+4. Exact local motif gain/loss audit (windowed PROSITE-style regex scan).
+5. Optional structural neighborhood context (parsed once & indexed via cKDTree).
 6. Optional evolutionary conservation context (A3M/FASTA MSA).
 7. Optional neural zero-shot delta log P (ESM-2 / ESMC — strictly opt-in, never fabricated).
 8. Optional experimental DMS comparison (user-provided only).
@@ -14,15 +14,29 @@ Integrates:
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
-from app.biophysics import compute_biophysics, compute_mutation_deltas
+from app.biophysics import (
+    AA_MASS,
+    KYTE_DOOLITTLE,
+    PKA_CTERM,
+    PKA_NEG,
+    PKA_NTERM,
+    PKA_POS,
+    WATER_MASS,
+    compute_biophysics,
+    compute_mutation_deltas,
+)
 from app.services.evolution_intelligence import analyze_msa_conservation
 from app.services.proteins import validate_protein_sequence
-from app.services.sequence_intelligence import find_local_motifs
-from app.services.structure_intelligence import inspect_pdb_structure
+from app.services.sequence_intelligence import find_local_motifs, find_local_motifs_around
+from app.services.structure_intelligence import StructureIndex, build_structure_index
 
 MUTATION_RE = re.compile(r"^([A-Za-z])(\d+)([A-Za-z])$")
+
+_POS_PKAS = tuple(PKA_POS.items())
+_NEG_PKAS = tuple(PKA_NEG.items())
 
 
 def parse_mutation_notation(item: str | dict[str, Any]) -> dict[str, Any]:
@@ -41,6 +55,33 @@ def parse_mutation_notation(item: str | dict[str, Any]) -> dict[str, Any]:
 
 def _motif_signature(motif: dict[str, Any]) -> tuple[str, int, int]:
     return (motif["id"], motif["start"], motif["end"])
+
+
+def _net_charge_from_counts(counts: dict[str, int], ph: float) -> float:
+    """Exact net electrostatic charge using ionizable residue counts (O(1))."""
+    charge = 1.0 / (1.0 + 10.0 ** (ph - PKA_NTERM))
+    charge -= 1.0 / (1.0 + 10.0 ** (PKA_CTERM - ph))
+    for aa, pka in _POS_PKAS:
+        cnt = counts.get(aa, 0)
+        if cnt:
+            charge += cnt / (1.0 + 10.0 ** (ph - pka))
+    for aa, pka in _NEG_PKAS:
+        cnt = counts.get(aa, 0)
+        if cnt:
+            charge -= cnt / (1.0 + 10.0 ** (pka - ph))
+    return charge
+
+
+def _isoelectric_point_from_counts(counts: dict[str, int]) -> float:
+    """Exact 40-step bisection pI solver operating on 7 ionizable residue counts (O(1))."""
+    lo, hi = 0.0, 14.0
+    for _ in range(40):
+        mid = (lo + hi) / 2.0
+        if _net_charge_from_counts(counts, mid) > 0:
+            lo = mid
+        else:
+            hi = mid
+    return round((lo + hi) / 2.0, 2)
 
 
 def _select_adapter(model_id: str | None, enable_neural: bool):
@@ -91,12 +132,25 @@ def analyze_mutations(
         m["label"] = f"{actual_wt}{pos}{m['mutant']}"
         parsed.append(m)
 
+    # Compute reference biophysics and exact incremental base quantities ONCE.
     wt_bio = compute_biophysics(wt_seq)
+    std_residues = [aa for aa in wt_seq if aa in AA_MASS]
+    wt_std_count = len(std_residues)
+    wt_mw_sum = sum(AA_MASS[aa] for aa in std_residues)
+    wt_kd_sum = sum(KYTE_DOOLITTLE[aa] for aa in std_residues)
+    wt_counts = Counter(std_residues)
+
+    ionizable_set = set(PKA_POS) | set(PKA_NEG)
+    wt_ion_counts = {aa: wt_counts.get(aa, 0) for aa in ionizable_set}
+
     deltas = compute_mutation_deltas(wt_seq, parsed)
     delta_by_label = {d["label"]: d for d in deltas}
-    wt_motifs = {_motif_signature(m): m for m in find_local_motifs(wt_seq)}
 
-    # Optional MSA conservation
+    # Compute WT motifs once for exact overlapping-position lookup.
+    wt_motifs_all = find_local_motifs(wt_seq)
+    wt_motifs_by_sig = {_motif_signature(m): m for m in wt_motifs_all}
+
+    # Optional MSA conservation (computed once)
     msa_by_pos: dict[int, dict[str, Any]] = {}
     msa_summary: dict[str, Any] | None = None
     if msa_text:
@@ -106,6 +160,14 @@ def analyze_mutations(
             "mean_conservation_score": evo["mean_conservation_score"],
         }
         msa_by_pos = {c["position"]: c for c in evo["columns"]}
+
+    # Optional structure parsed & indexed ONCE for the entire mutation batch.
+    struct_index: StructureIndex | None = None
+    if structure_text:
+        struct_index = build_structure_index(
+            structure_text,
+            bfactor_mode=bfactor_mode,
+        )
 
     # Optional neural zero-shot scoring (strictly real, never fabricated)
     neural_by_label: dict[str, dict[str, Any]] = {}
@@ -129,42 +191,84 @@ def analyze_mutations(
         if scored.get("adapter_configured") and scored.get("mutation_scores"):
             neural_by_label = {s["label"]: s for s in scored["mutation_scores"]}
 
-    # Build per-mutation evidence reports
+    # Cache motif overlapping sets by position so multiple substitutions at the same site reuse WT motifs.
+    wt_pos_motif_cache: dict[int, dict[tuple[str, int, int], dict[str, Any]]] = {}
+
     reports: list[dict[str, Any]] = []
     for m in parsed:
         pos = m["position"]
+        wt_aa = m["wildtype"]
+        mt_aa = m["mutant"]
         label = m["label"]
-        mt_seq = wt_seq[: pos - 1] + m["mutant"] + wt_seq[pos:]
-        mt_bio = compute_biophysics(mt_seq)
 
-        # Flanking context
+        # Exact incremental mutant biophysics (O(1))
+        wt_in_std = wt_aa in AA_MASS
+        mt_in_std = mt_aa in AA_MASS
+        mt_std_count = wt_std_count - int(wt_in_std) + int(mt_in_std)
+        if mt_std_count == 0:
+            mt_mw = 0.0
+            mt_gravy = 0.0
+            mt_pi = 7.0
+            mt_charge_7 = 0.0
+        else:
+            mt_mw_sum = wt_mw_sum - (AA_MASS[wt_aa] if wt_in_std else 0.0) + (AA_MASS[mt_aa] if mt_in_std else 0.0)
+            mt_kd_sum = wt_kd_sum - (KYTE_DOOLITTLE[wt_aa] if wt_in_std else 0.0) + (KYTE_DOOLITTLE[mt_aa] if mt_in_std else 0.0)
+            mt_mw = round(mt_mw_sum + WATER_MASS, 2)
+            mt_gravy = round(mt_kd_sum / mt_std_count, 4)
+
+            if wt_aa in ionizable_set or mt_aa in ionizable_set:
+                mt_ion_counts = dict(wt_ion_counts)
+                if wt_aa in ionizable_set and wt_in_std:
+                    mt_ion_counts[wt_aa] -= 1
+                if mt_aa in ionizable_set and mt_in_std:
+                    mt_ion_counts[mt_aa] += 1
+                mt_pi = _isoelectric_point_from_counts(mt_ion_counts)
+                mt_charge_7 = round(_net_charge_from_counts(mt_ion_counts, 7.0), 2)
+            else:
+                mt_pi = wt_bio["isoelectric_point"]
+                mt_charge_7 = wt_bio["net_charge_ph7"]
+
+        # Flanking context (slice only local window instead of rebuilding full mutant string)
         left = max(0, pos - 1 - context_window)
         right = min(len(wt_seq), pos + context_window)
+        wt_window = wt_seq[left:right]
+        local_idx = (pos - 1) - left
+        mt_window = wt_window[:local_idx] + mt_aa + wt_window[local_idx + 1 :]
         local_ctx = {
             "start": left + 1,
             "end": right,
-            "wt_window": wt_seq[left:right],
-            "mt_window": mt_seq[left:right],
+            "wt_window": wt_window,
+            "mt_window": mt_window,
         }
 
-        # Motif gain/loss check
-        mt_motifs = {_motif_signature(x): x for x in find_local_motifs(mt_seq)}
-        lost_motifs = [wt_motifs[k] for k in sorted(set(wt_motifs) - set(mt_motifs))]
-        gained_motifs = [mt_motifs[k] for k in sorted(set(mt_motifs) - set(wt_motifs))]
+        # Exact local motif gain/loss check (only motifs overlapping `pos` can change)
+        wt_overlapping = wt_pos_motif_cache.get(pos)
+        if wt_overlapping is None:
+            wt_overlapping = {
+                sig: hit
+                for sig, hit in wt_motifs_by_sig.items()
+                if sig[1] <= pos <= sig[2]
+            }
+            wt_pos_motif_cache[pos] = wt_overlapping
 
-        # Optional structural context
+        mt_seq_local = wt_seq[: pos - 1] + mt_aa + wt_seq[pos:]
+        mt_overlapping = {
+            _motif_signature(x): x
+            for x in find_local_motifs_around(mt_seq_local, pos)
+        }
+        lost_motifs = [wt_overlapping[k] for k in sorted(set(wt_overlapping) - set(mt_overlapping))]
+        gained_motifs = [mt_overlapping[k] for k in sorted(set(mt_overlapping) - set(wt_overlapping))]
+
+        # Optional structural context (O(log N + k) query on pre-built index)
         struct_ctx = None
-        if structure_text:
-            s_info = inspect_pdb_structure(
-                structure_text,
-                focus_residue=pos,
-                focus_chain=focus_chain,
-                bfactor_mode=bfactor_mode,
-            )
+        if struct_index is not None:
             struct_ctx = {
-                "format": s_info["format"],
-                "quality_metric_type": s_info["quality_distribution"]["metric_type"],
-                "residue_context": s_info["focus_residue_context"],
+                "format": struct_index.format,
+                "quality_metric_type": struct_index.quality_distribution["metric_type"],
+                "residue_context": struct_index.query_residue_context(
+                    focus_residue=pos,
+                    focus_chain=focus_chain,
+                ),
             }
 
         # Optional experimental measurement (user-supplied only)
@@ -178,17 +282,17 @@ def analyze_mutations(
         reports.append({
             "label": label,
             "position": pos,
-            "wildtype": m["wildtype"],
-            "mutant": m["mutant"],
+            "wildtype": wt_aa,
+            "mutant": mt_aa,
             "local_context": local_ctx,
             "evidence": {
                 "deterministic_computation": {
                     "biophysics_delta": delta_by_label.get(label),
                     "mutant_biophysics_summary": {
-                        "molecular_weight_da": mt_bio["molecular_weight_da"],
-                        "isoelectric_point": mt_bio["isoelectric_point"],
-                        "gravy": mt_bio["gravy"],
-                        "net_charge_ph7": mt_bio["net_charge_ph7"],
+                        "molecular_weight_da": mt_mw,
+                        "isoelectric_point": mt_pi,
+                        "gravy": mt_gravy,
+                        "net_charge_ph7": mt_charge_7,
                     },
                     "motifs_lost": lost_motifs,
                     "motifs_gained": gained_motifs,

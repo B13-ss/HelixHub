@@ -1,0 +1,19 @@
+{
+  "name": "helixhub",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "start": "npm run start --workspace=apps/web",
+    "lint": "npm run lint --workspace=apps/web"
+  },
+  "dependencies": {
+    "@types/three": "^0.188.0",
+    "lucide-react": "^1.96.0",
+    "three": "^0.188.0"
+  }
+}

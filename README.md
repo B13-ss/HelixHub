@@ -151,14 +151,14 @@ with HelixClient("http://localhost:8000", api_key="your-api-key") as client:
 
 ## Documentation
 
-* [docs/DEPLOYMENT.md](https://www.google.com/search?q=docs/DEPLOYMENT.md) — Free-tier deployment guide (Neon/Supabase + Cloudflare R2 + Render + Vercel)
-* [docs/ARCHITECTURE.md](https://www.google.com/search?q=docs/ARCHITECTURE.md) — System boundaries and data flow
-* [docs/AUDIT_AND_ROADMAP.md](https://www.google.com/search?q=docs/AUDIT_AND_ROADMAP.md) — Verified capabilities and remaining milestones
-* [docs/VERIFICATION_REPORT.md](https://www.google.com/search?q=docs/VERIFICATION_REPORT.md) — Calibration & security verification report
+* [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Free-tier deployment guide (Neon/Supabase + Cloudflare R2 + Render + Vercel)
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System boundaries and data flow
+* [docs/AUDIT_AND_ROADMAP.md](docs/AUDIT_AND_ROADMAP.md) — Verified capabilities and remaining milestones
+* [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) — Calibration & security verification report
 * [CHANGELOG.md](CHANGELOG.md) — Release history
 
 ---
 
 ## License
 
-Released under the [MIT License](https://www.google.com/search?q=LICENSE).
+Released under the [MIT License](LICENSE).

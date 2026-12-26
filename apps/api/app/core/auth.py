@@ -42,6 +42,8 @@ def require_scope(scope: str):
     async def dependency(request: Request) -> ApiIdentity:
         identity = authenticate(request)
         if identity is None:
+            if settings.app_env.lower() == "production":
+                raise HTTPException(status_code=503, detail="API key authentication is required in production")
             return ApiIdentity("public", frozenset({"read", "submit", "upload"}))
         if scope not in identity.scopes:
             raise HTTPException(status_code=403, detail=f"API key lacks '{scope}' scope")

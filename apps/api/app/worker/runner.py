@@ -1,18 +1,31 @@
 """Async background job runner transitioning queued -> running -> completed | failed.
 
-Always computes real deterministic biophysics. Invokes ESM2Adapter for real
-embeddings, 20 x L token probability heatmaps, and zero-shot delta log P variant
-scoring ONLY when HELIX_ENABLE_LOCAL_ESM=true and torch/transformers are installed.
+Always computes real deterministic biophysics. Invokes ESM2Adapter / ESMCAdapter
+for real embeddings, 20 x L token probability heatmaps, and zero-shot delta log P
+variant scoring ONLY when enabled and dependencies/weights are installed.
+
+Distinguishes permanent input errors (failed immediately) from transient runtime
+failures (requeued with bounded exponential backoff until max_retries is reached).
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
 import logging
+
 from sqlalchemy import select
 
 from app.adapters.esm2 import ESM2Adapter, esm2_adapter
-from app.adapters.esmc import ESMCAdapter, esmc_adapter
+from app.adapters.esmc import ESMCAdapter
+from app.biophysics import compute_biophysics, compute_mutation_deltas
+from app.db.base import get_session_factory
+from app.db.models import AnalysisJob
+from app.storage.s3 import artifact_store
+
+logger = logging.getLogger(__name__)
+
+PERMANENT_ERRORS = (ValueError, KeyError, TypeError)
 
 
 def get_adapter_for_model(model_id: str | None):
@@ -21,12 +34,14 @@ def get_adapter_for_model(model_id: str | None):
     if model_id and model_id.lower().startswith("esm2"):
         return ESM2Adapter(model_id=model_id)
     return esm2_adapter
-from app.biophysics import compute_biophysics, compute_mutation_deltas
-from app.db.base import get_session_factory
-from app.db.models import AnalysisJob
-from app.storage.s3 import artifact_store
 
-logger = logging.getLogger(__name__)
+
+def _compute_retry_delay(attempt: int, base_seconds: float = 2.0, max_seconds: float = 60.0) -> float:
+    return min(max_seconds, base_seconds * (2.0 ** max(0, attempt - 1)))
+
+
+def is_permanent_failure(exc: BaseException) -> bool:
+    return isinstance(exc, PERMANENT_ERRORS)
 
 
 def _try_store_json(key: str, data: dict) -> str | None:
@@ -47,8 +62,13 @@ async def process_analysis_job(job_id: str) -> None:
         job = result.scalar_one_or_none()
         if job is None:
             return
+        # Idempotency guard: do not re-execute already completed or permanently failed jobs.
+        if job.status in ("completed", "failed"):
+            return
 
         job.status = "running"
+        if not job.attempts:
+            job.attempts = 1
         await session.commit()
 
         try:
@@ -138,11 +158,25 @@ async def process_analysis_job(job_id: str) -> None:
                 job.message = "Completed deterministic biophysics."
 
             job.status = "completed"
+            job.next_retry_at = None
+            job.error_message = None
             await session.commit()
-            logger.info("Processed v0.3 job", extra={"job_id": job.id, "sequence_sha256": job.sequence_sha256})
+            logger.info("Processed job", extra={"job_id": job.id, "sequence_sha256": job.sequence_sha256})
         except Exception as exc:  # pragma: no cover
             logger.exception("Job execution failed", extra={"job_id": job_id})
-            job.status = "failed"
-            job.error_message = str(exc)
-            job.message = f"Job failed: {exc}"
+            err_text = f"{type(exc).__name__}: {exc}"
+            job.last_error = err_text
+            attempts = int(job.attempts or 1)
+            max_retries = int(job.max_retries or 3)
+
+            if is_permanent_failure(exc) or attempts >= max_retries:
+                job.status = "failed"
+                job.next_retry_at = None
+                job.error_message = err_text
+                job.message = f"Job failed permanently (attempt {attempts}/{max_retries}): {err_text}"
+            else:
+                delay = _compute_retry_delay(attempts)
+                job.status = "queued"
+                job.next_retry_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
+                job.message = f"Transient failure (attempt {attempts}/{max_retries}); retry scheduled in {delay:.1f}s."
             await session.commit()
