@@ -1,3 +1,6 @@
+from urllib.parse import urlsplit
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +21,46 @@ class Settings(BaseSettings):
 
     # Async PostgreSQL (SQLAlchemy 2.0 + AsyncPG)
     database_url: str = "postgresql+asyncpg://helixhub:helixhub@localhost:5432/helixhub"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Normalize Render's postgres:// URL for SQLAlchemy's asyncpg driver."""
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("DATABASE_URL must be a non-empty PostgreSQL URL")
+        url = value.strip()
+        if url.startswith("postgres://"):
+            url = "postgresql+asyncpg://" + url[len("postgres://"): ]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://"): ]
+        if not url.startswith(("postgresql+asyncpg://", "sqlite+aiosqlite://")):
+            raise ValueError("DATABASE_URL must use PostgreSQL/asyncpg or SQLite/aiosqlite")
+        parsed = urlsplit(url)
+        if parsed.scheme.startswith("postgresql") and (
+            not parsed.hostname or not parsed.path.strip("/")
+        ):
+            raise ValueError("DATABASE_URL must include a valid hostname and database name")
+        return url
+
+    @model_validator(mode="after")
+    def require_database_in_production(self):
+        parsed = urlsplit(self.database_url)
+        host = parsed.hostname
+        is_loopback = host == "localhost"
+
+        if host:
+            import ipaddress
+            try:
+                is_loopback = is_loopback or ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                pass
+
+        if self.app_env.lower() == "production" and is_loopback:
+            raise ValueError(
+                "Production DATABASE_URL points to a loopback address; "
+                "set Render's internal PostgreSQL URL"
+            )
+        return self
 
     # S3 / MinIO / Cloudflare R2 object storage
     s3_endpoint_url: str | None = "http://localhost:9000"

@@ -17,6 +17,8 @@ services:
         value: "120"
       - key: HELIX_ENABLE_LOCAL_ESM
         value: "false"
+      # Paste the Render PostgreSQL Internal Database URL in this service's
+      # Environment settings. Keep the database and web service in the same region.
       - key: DATABASE_URL
         sync: false
       - key: S3_ENDPOINT_URL
