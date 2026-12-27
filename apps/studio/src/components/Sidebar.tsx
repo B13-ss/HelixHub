@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Network,
   Settings,
+  Sparkles,
   Workflow,
   X,
 } from 'lucide-react';

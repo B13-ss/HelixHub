@@ -269,7 +269,7 @@ The repository documents a ProteinGym v1.3 benchmark for assay `B2L11_HUMAN_Dutt
 | Mean absolute rank error | 52.07 | 51.99 |
 | Wall-clock time | 29.26 s | 18.59 s |
 
-**Context:** the documented run used a Google Colab Tesla T4 GPU. These are reported benchmark results, not measurements repeated by every CI run. Reproduce the assay and inspect the dataset, model, and environment details before relying on the figures. See `docs/VERIFICATION_REPORT.md` and `scripts/benchmark_proteingym.py`.
+**Context:** the documented run used a Google Colab Tesla T4 GPU and has not been independently repeated by every CI run. These are exploratory benchmark results, not release-grade model validation or clinical evidence. Reproduction requires the exact assay checksum, model revision, dependency versions, hardware details, and raw metrics. See [`docs/SCIENTIFIC_VALIDATION.md`](docs/SCIENTIFIC_VALIDATION.md), [`docs/VERIFICATION_REPORT.md`](docs/VERIFICATION_REPORT.md), and `scripts/benchmark_proteingym.py`.
 
 ## Testing & continuous integration
 
