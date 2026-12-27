@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import hashlib
-from pathlib import Path
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)

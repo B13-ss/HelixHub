@@ -6,7 +6,6 @@ import math
 
 from app.services.comparisons import compare_proteins
 from app.services.sequence_intelligence import (
-    analyze_sequence_intelligence,
     find_local_motifs,
     needleman_wunsch_align,
     shannon_entropy,

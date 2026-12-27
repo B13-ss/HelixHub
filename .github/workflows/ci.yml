@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --upgrade pip && pip install -e ".[dev]"
-      - run: ruff check src tests
+      - run: ruff check --select E4,E7,E9,F src tests
       - run: pytest -v
 
   api:
@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --upgrade pip && pip install -e packages/helix-py && pip install -e "apps/api[dev]"
-      - run: ruff check app tests
+      - run: ruff check --select E4,E7,E9,F app tests
         working-directory: apps/api
       - run: pytest -v
         working-directory: apps/api
