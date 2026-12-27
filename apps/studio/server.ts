@@ -5,7 +5,7 @@ import { GoogleGenAI } from '@google/genai';
 import { getRuntimeStatus } from './server/modelRuntime.ts';
 
 const app = express();
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 5173);
 const isProd = process.env.NODE_ENV === 'production';
 
 // Security & payload guards

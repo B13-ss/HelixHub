@@ -17,6 +17,8 @@
 - Unify Sequence / Structure / Evolution / Mutation comparison workflows in the UI and Python SDK.
 - Export reproducible scientific reports with full provenance and explicit limitations.
 - Add Biopython cross-verification tests against the pure-Python parsers.
+- Complete Studio/API integration smoke tests for sequence, job, and artifact flows.
+- Complete `docs/SCIENTIFIC_VALIDATION.md` evidence gates before making prediction or calibration claims.
 
 ## v1.6 — Verified Multi-Model Runtime
 - Pin model revisions and manage weight caches cleanly across CPU and optional GPU workers.
