@@ -31,6 +31,7 @@ An open-source computational protein science platform bringing together sequence
 
 <p>
   <a href="https://colab.research.google.com/github/B13-ss/HelixHub/blob/main/notebooks/helixhub_quickstart.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  
   <a href="docs/LAUNCH.md">Community launch guide</a> ·
   <a href="docs/GITHUB_SETUP.md">Repository setup</a>
 </p>
