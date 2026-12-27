@@ -10,7 +10,7 @@ An open-source computational protein science platform bringing together sequence
 
 <p>
   <a href="https://github.com/B13-ss/HelixHub/actions/workflows/ci.yml"><img src="https://github.com/B13-ss/HelixHub/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/development-v1.5.2--alpha-D7FF00?labelColor=111111&style=flat-square" alt="Development version">
+  <img src="https://img.shields.io/badge/development-v1.6.0--alpha-D7FF00?labelColor=111111&style=flat-square" alt="Development version">
   <a href="https://github.com/B13-ss/HelixHub/blob/main/LICENSE"><img src="https://img.shields.io/github/license/B13-ss/HelixHub?style=flat-square&color=D7FF00&labelColor=111111" alt="License"></a>
   <a href="https://github.com/B13-ss/HelixHub/stargazers"><img src="https://img.shields.io/github/stars/B13-ss/HelixHub?style=flat-square&color=D7FF00&labelColor=111111" alt="Stars"></a>
   <a href="https://github.com/B13-ss/HelixHub/network/members"><img src="https://img.shields.io/github/forks/B13-ss/HelixHub?style=flat-square&color=D7FF00&labelColor=111111" alt="Forks"></a>
@@ -128,6 +128,12 @@ The project identity uses a high-contrast **neon chartreuse + black** palette.
 - Scoped API-key access: `read`, `submit`, and `upload`.
 - Tenant-aware job and MSA artifact isolation.
 - JSON and CSV report exports.
+- Studio Training Lab for sequence and mutation datasets, deterministic splits,
+  background jobs, artifact-backed inference, and honest runtime availability.
+
+Training targets and performance metrics are only as trustworthy as the supplied
+dataset and split. The bundled demo is synthetic, and neither it nor held-out
+metrics constitute experimental evidence or external validation.
 
 ## Scientific integrity: no fake inference
 
@@ -298,6 +304,7 @@ npm run build
 
 | Document | Description |
 |---|---|
+| [Studio setup](apps/studio/README.md) | Run the Studio and API-backed Training Lab |
 | [Deployment](docs/DEPLOYMENT.md) | Deployment configuration and environment variables |
 | [Architecture](docs/ARCHITECTURE.md) | System boundaries and data flow |
 | [Audit & roadmap](docs/AUDIT_AND_ROADMAP.md) | Verified capabilities and remaining milestones |

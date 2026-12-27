@@ -1,6 +1,6 @@
 {
   "name": "HelixHub",
-  "description": "Scientifically rigorous bioinformatics and computational biology platform focused on Protein Intelligence, mutation analysis, evolutionary biology, structural analysis, reproducible workflows, and evidence-grounded research assistance.",
+  "description": "Scientifically rigorous bioinformatics and computational biology platform focused on protein and mutation analysis, reproducible workflows, and evidence-aware model training.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

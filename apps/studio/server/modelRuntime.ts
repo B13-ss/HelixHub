@@ -5,7 +5,7 @@ export type ModelStatus = 'available' | 'requires_worker' | 'planned';
 export interface RegisteredModelAdapter {
   id: string;
   name: string;
-  family: 'CPU Biophysical' | 'Protein Language Model' | 'Structure Prediction' | 'Inverse Folding' | 'Research Assistant';
+  family: 'CPU Biophysical' | 'Protein Language Model' | 'Structure Prediction' | 'Inverse Folding';
   version: string;
   status: ModelStatus;
   executionTarget: 'In-Browser / Node CPU' | 'Server API' | 'Python/PyTorch Worker (GPU/CPU)';
@@ -31,11 +31,10 @@ export interface RuntimeStatusPayload {
     gpuAvailable: boolean;
     gpuNote: string;
   };
-  geminiConfigured: boolean;
   adapters: RegisteredModelAdapter[];
 }
 
-export function getRegisteredAdapters(geminiConfigured: boolean): RegisteredModelAdapter[] {
+export function getRegisteredAdapters(): RegisteredModelAdapter[] {
   return [
     {
       id: 'helixhub-protein-core',
@@ -113,26 +112,6 @@ export function getRegisteredAdapters(geminiConfigured: boolean): RegisteredMode
         'Exact rigid-body Kabsch/Horn superposition & RMSD',
       ],
       reason: 'Available locally with interactive depth-sorted 3D Canvas viewer.',
-    },
-    {
-      id: 'gemini-research-copilot',
-      name: 'AI Research Copilot (Gemini Helium)',
-      family: 'Research Assistant',
-      version: 'gemini-helium',
-      status: geminiConfigured ? 'available' : 'planned',
-      executionTarget: 'Server API',
-      license: 'Google AI Terms',
-      parameters: 'Hosted server-side API',
-      memoryRequirement: 'Serverless proxy',
-      upstream: 'server.ts → /api/copilot',
-      capabilities: [
-        'Evidence-grounded interpretation of active analysis JSON',
-        'Live Google Search literature retrieval with URL citations',
-        'Uncertainty & methodological limitation analysis',
-      ],
-      reason: geminiConfigured
-        ? 'Server-side GEMINI_API_KEY detected; executes via Interactions API with search grounding.'
-        : 'Server environment does not currently expose GEMINI_API_KEY. Configure it in Settings > Secrets.',
     },
     {
       id: 'esm2-t33-650m',
@@ -227,10 +206,8 @@ export function getRuntimeStatus(): RuntimeStatusPayload {
   const cpus = os.cpus();
   const totalBytes = os.totalmem();
   const freeBytes = os.freemem();
-  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
-
   return {
-    platformVersion: '1.4.0-rc1',
+    platformVersion: '1.6.0-alpha',
     checkedAt: new Date().toISOString(),
     hardware: {
       arch: process.arch,
@@ -243,7 +220,6 @@ export function getRuntimeStatus(): RuntimeStatusPayload {
       gpuAvailable: false,
       gpuNote: 'No CUDA/GPU runtime probed in Node.js server sandbox; running deterministic CPU-only engines.',
     },
-    geminiConfigured,
-    adapters: getRegisteredAdapters(geminiConfigured),
+    adapters: getRegisteredAdapters(),
   };
 }

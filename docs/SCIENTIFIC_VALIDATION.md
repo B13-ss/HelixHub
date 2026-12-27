@@ -31,6 +31,12 @@ clinical utility.
 The UI must preserve these classes rather than flattening them into a single "result"
 label.
 
+Training Lab metrics describe only the supplied dataset and split. Its synthetic
+demo fixture is for exercising software behavior, not biological evidence. A
+held-out split is internal evaluation, not independent validation. ESM-2 probe
+training fits a prediction head on real frozen local embeddings; it is not
+fine-tuning the foundation model.
+
 ## Release checklist
 
 - [ ] Dataset and model provenance are recorded and checksummed.

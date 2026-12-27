@@ -16,7 +16,7 @@ from app.workflows import (
 
 
 def test_version_bumped_to_141():
-    assert __version__ in ("1.4.1-alpha", "1.5.0-alpha", "1.5.1-alpha", "1.5.2-alpha")
+    assert __version__ == "1.6.0-alpha"
 
 
 def test_parallel_wave_execution_actually_overlaps():

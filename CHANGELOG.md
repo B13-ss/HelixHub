@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.6.0-alpha] - 2026-12-27
+
+### Added
+- **Training Lab:** durable API jobs for protein-sequence and mutation data, deterministic feature extraction and splits, CPU Ridge/logistic training, held-out metrics and baselines, artifact hashing/provenance, and model inference.
+- **Optional ESM-2 probe:** requires explicit opt-in, local weights, PyTorch, and Transformers; unavailable requirements are reported without simulated training.
+- **Studio Training Lab:** upload validation, runtime availability, actual job logs, model registry, provenance display, and inference UI.
+
+### Changed
+- Removed the remaining Studio Gemini/Copilot server route, runtime adapter, package, and environment configuration.
+- Switched Studio CI and Docker dependency installation to lockfile-enforced `npm ci`.
+- Bumped the API release version to `1.6.0-alpha`.
+
+### Scientific limitations
+- Training metrics describe only the supplied dataset and split. The bundled demo is synthetic; it is not experimental evidence or independent validation.
+
 ## [1.5.2-alpha] - 2026-12-27
 
 ### Changed — Replaced Studio CopilotView with VerticalAIView

@@ -6,6 +6,7 @@ import {
   Dna,
   FileBarChart2,
   FlaskConical,
+  GraduationCap,
   FolderKanban,
   GitBranch,
   GitCompareArrows,
@@ -28,6 +29,7 @@ const ICONS: Record<NavSectionId, React.FC<{ className?: string }>> = {
   workflows: Workflow,
   vertical_ai: Sparkles,
   models: Cpu,
+  training_lab: GraduationCap,
   projects: FolderKanban,
   reports: FileBarChart2,
   settings: Settings,
@@ -165,7 +167,7 @@ export function Sidebar({ active, onSelect, mobileOpen, onCloseMobile }: Sidebar
       </nav>
 
       <div className="px-4 py-3 border-t border-[#1F2124] text-[11px] text-neutral-500 font-mono tabular-nums whitespace-nowrap truncate shrink-0">
-        v1.4.0-rc1 · CPU runtime
+        v1.6.0-alpha · CPU runtime
       </div>
     </div>
   );

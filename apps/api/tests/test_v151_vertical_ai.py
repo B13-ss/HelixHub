@@ -14,7 +14,7 @@ from app.model_runtime.vertical_catalog import (
 
 
 def test_version_is_151_alpha():
-    assert __version__ in ("1.5.1-alpha", "1.5.2-alpha")
+    assert __version__ == "1.6.0-alpha"
 
 
 def test_copilot_completely_removed_from_api():
