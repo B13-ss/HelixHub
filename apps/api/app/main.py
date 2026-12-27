@@ -2,7 +2,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analysis, health, intelligence, jobs, models, sequences
+from app import __version__
+from app.api.routes import analysis, health, intelligence, jobs, models, platform, sequences, vertical_ai
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.core.middleware import RateLimitMiddleware
@@ -20,7 +21,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     description="Protein-first open platform for biological AI and reproducible bioinformatics.",
-    version="1.3.0-alpha",
+    version=__version__,
     lifespan=lifespan,
 )
 app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_per_minute)
@@ -37,3 +38,5 @@ app.include_router(sequences.router)
 app.include_router(jobs.router)
 app.include_router(analysis.router)
 app.include_router(intelligence.router)
+app.include_router(platform.router)
+app.include_router(vertical_ai.router)

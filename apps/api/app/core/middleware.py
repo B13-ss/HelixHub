@@ -19,12 +19,21 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         if request.url.path.startswith("/api/v1/"):
             content_length = request.headers.get("content-length")
-            if content_length and int(content_length) > settings.max_request_bytes:
-                return JSONResponse(status_code=413, content={"detail": "Request body exceeds configured size limit."})
+            if content_length:
+                try:
+                    parsed_len = int(content_length)
+                except ValueError:
+                    return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+                if parsed_len > settings.max_request_bytes:
+                    return JSONResponse(status_code=413, content={"detail": "Request body exceeds configured size limit."})
         client_ip = request.client.host if request.client else "unknown"
         now = time.time()
-        bucket = self._hits[client_ip]
         cutoff = now - self.window
+        if len(self._hits) > 10_000:
+            stale = [ip for ip, dq in self._hits.items() if not dq or dq[-1] < cutoff]
+            for ip in stale:
+                del self._hits[ip]
+        bucket = self._hits[client_ip]
         while bucket and bucket[0] < cutoff:
             bucket.popleft()
 

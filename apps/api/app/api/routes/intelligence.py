@@ -166,7 +166,7 @@ async def run_orchestrated_analysis(payload: OrchestrateRequest, db: AsyncSessio
                 status="completed",
                 model_id=payload.model_id or "deterministic",
                 sequence_sha256=report["input_sequence_sha256"],
-                sequence_length=len(payload.sequence),
+                sequence_length=int(report.get("sequence", {}).get("length", len(payload.sequence))),
                 request_payload=payload.model_dump(exclude={"persist_run"}),
                 result_payload=report,
                 provenance_payload=neural.get("provenance"),

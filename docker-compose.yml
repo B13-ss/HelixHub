@@ -60,6 +60,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:-helixhub-artifacts}
       S3_REGION: ${S3_REGION:-us-east-1}
       HELIX_ENABLE_LOCAL_ESM: ${HELIX_ENABLE_LOCAL_ESM:-false}
+      HELIX_ENABLE_LOCAL_ESMC: ${HELIX_ENABLE_LOCAL_ESMC:-false}
       HELIX_ESM_MODEL_ID: ${HELIX_ESM_MODEL_ID:-facebook/esm2_t6_8M_UR50D}
       HELIX_RUN_IN_PROCESS_WORKER: "false"
     ports:

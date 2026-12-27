@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
@@ -60,12 +61,20 @@ async def init_db() -> None:
     """Initialize schema after PostgreSQL is reachable, retrying brief startup races."""
     from . import models  # noqa: F401
 
+    is_production = settings.app_env.lower() == "production"
     delays = (1, 2, 4, 8, 12)
     for attempt, delay in enumerate((*delays, None), start=1):
         try:
             async with get_engine().begin() as conn:
-                await conn.run_sync(Base.metadata.create_all)
-            logger.info("Database connection verified and schema initialized")
+                if is_production:
+                    # Production schema changes are managed strictly by Alembic migrations.
+                    await conn.execute(text("SELECT 1"))
+                else:
+                    await conn.run_sync(Base.metadata.create_all)
+            if is_production:
+                logger.info("Database connection verified (schema managed by Alembic migrations)")
+            else:
+                logger.info("Database connection verified and dev/test schema initialized")
             return
         except (SQLAlchemyError, OSError) as exc:
             if delay is None:

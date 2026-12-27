@@ -65,16 +65,8 @@ def _compute_pca_2d(vectors: list[list[float]], labels: list[str]) -> list[dict[
             for i in range(len(labels))
         ]
     except Exception:
-        # Pure-Python first-two-feature projection fallback when numpy is absent
-        return [
-            {
-                "label": labels[i],
-                "x": round(float(vectors[i][0]) if len(vectors[i]) > 0 else 0.0, 5),
-                "y": round(float(vectors[i][1]) if len(vectors[i]) > 1 else 0.0, 5),
-                "group": "residue",
-            }
-            for i in range(len(labels))
-        ]
+        # Do not mislabel raw coordinates as PCA when numpy is unavailable.
+        return []
 
 
 def _build_provenance(
@@ -197,6 +189,8 @@ class ESM2Adapter:
         if not self.is_configured:
             return self._disabled_response(t0, {"embedding": None, "shape": None, "projection": None})
 
+        if len(sequence) > 1022:
+            raise ValueError(f"ESM-2 supports sequences up to 1022 residues; got {len(sequence)}.")
         import torch
         self._ensure_loaded()
         self._seed_everything()
@@ -251,6 +245,10 @@ class ESM2Adapter:
                 {"alphabet": STANDARD_ALPHABET, "positions": None, "matrix": None},
             )
 
+        if float(temperature) <= 0.0:
+            raise ValueError(f"temperature must be > 0; got {temperature}.")
+        if len(sequence) > 1022:
+            raise ValueError(f"ESM-2 supports sequences up to 1022 residues; got {len(sequence)}.")
         import torch
         self._ensure_loaded()
         self._seed_everything()

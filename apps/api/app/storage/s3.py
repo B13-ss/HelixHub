@@ -45,8 +45,19 @@ class S3ArtifactStore:
         return f"tenants/{tenant_namespace}/msa/{safe_bundle}/{sequence_sha256.lower()}.{fmt}"
 
     @staticmethod
-    def structure_key(sequence_sha256: str, fmt: str = "pdb") -> str:
-        return f"structures/{sequence_sha256.lower()}.{fmt}"
+    def tenant_prefix(tenant_id: str = "public") -> str:
+        return hashlib.sha256(tenant_id.encode("utf-8")).hexdigest()[:24]
+
+    @staticmethod
+    def scoped_artifact_key(namespace: str, sequence_sha256: str, job_id: str, ext: str = "json", tenant_id: str = "public") -> str:
+        safe_ns = namespace.strip().strip("/").replace("..", "_")
+        prefix = S3ArtifactStore.tenant_prefix(tenant_id)
+        return f"tenants/{prefix}/{safe_ns}/{sequence_sha256.lower()}/{job_id}.{ext}"
+
+    @staticmethod
+    def structure_key(sequence_sha256: str, fmt: str = "pdb", tenant_id: str = "public") -> str:
+        prefix = S3ArtifactStore.tenant_prefix(tenant_id)
+        return f"tenants/{prefix}/structures/{sequence_sha256.lower()}.{fmt}"
 
     def uri_for(self, key: str) -> str:
         return f"s3://{self.bucket}/{key}"

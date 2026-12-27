@@ -50,10 +50,25 @@ async def create_job(
     validation = validate_protein_sequence(sequence)
     if not validation["valid"]:
         raise ValueError("Invalid protein sequence: " + validation["message"])
-    if model["task"] != task:
+    supported = model.get("supported_tasks") or [model["task"]]
+    if task not in supported:
         raise ValueError(f"Model {model_id} does not support task {task}")
 
     clean_seq = validation["normalized_sequence"]
+    if task == "in_silico_mutagenesis":
+        from helix.sequence import STANDARD_AA
+        for mut in (mutations or []):
+            pos = int(mut.get("position", 0))
+            wt = str(mut.get("wildtype", "")).strip().upper()
+            mt = str(mut.get("mutant", "")).strip().upper()
+            if pos < 1 or pos > len(clean_seq):
+                raise ValueError(f"Mutation position {pos} exceeds sequence length {len(clean_seq)}.")
+            if clean_seq[pos - 1] != wt:
+                raise ValueError(f"Wildtype mismatch at position {pos}: expected '{clean_seq[pos - 1]}', got '{wt}'.")
+            if mt not in STANDARD_AA:
+                raise ValueError(f"Mutant residue '{mt}' at position {pos} is not in standard 20 AA alphabet.")
+            if wt == mt:
+                raise ValueError(f"Synonymous no-op mutation {wt}{pos}{mt} is not allowed.")
     job = AnalysisJob(
         id=str(uuid4()),
         tenant_id=tenant_id,

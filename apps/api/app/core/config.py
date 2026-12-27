@@ -56,11 +56,20 @@ class Settings(BaseSettings):
             except ValueError:
                 pass
 
-        if self.app_env.lower() == "production" and is_loopback:
-            raise ValueError(
-                "Production DATABASE_URL points to a loopback address; "
-                "set Render's internal PostgreSQL URL"
-            )
+        if self.app_env.lower() == "production":
+            if is_loopback:
+                raise ValueError(
+                    "Production DATABASE_URL points to a loopback address; "
+                    "set Render's internal PostgreSQL URL"
+                )
+            if "*" in self.allowed_origins:
+                raise ValueError(
+                    "Production CORS_ORIGINS cannot include wildcard '*' when allow_credentials=True."
+                )
+            if self.s3_access_key == "minioadmin" or self.s3_secret_key == "minioadmin":
+                raise ValueError(
+                    "Production S3 credentials must not use default minioadmin values."
+                )
         return self
 
     # S3 / MinIO / Cloudflare R2 object storage
@@ -77,6 +86,7 @@ class Settings(BaseSettings):
     helix_enable_local_esmc: bool = False
     helix_esm_model_revision: str | None = None
     helix_run_in_process_worker: bool = False
+
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
