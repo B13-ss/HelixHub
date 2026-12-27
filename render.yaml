@@ -15,11 +15,13 @@ services:
         value: INFO
       - key: RATE_LIMIT_PER_MINUTE
         value: "120"
+      - key: HELIX_RUN_IN_PROCESS_WORKER
+        value: "true"
       - key: HELIX_ENABLE_LOCAL_ESM
         value: "false"
-      # Paste the Render PostgreSQL Internal Database URL in this service's
-      # Environment settings. Keep the database and web service in the same region.
       - key: DATABASE_URL
+        sync: false
+      - key: HELIX_API_KEY_HASHES
         sync: false
       - key: S3_ENDPOINT_URL
         sync: false
@@ -31,7 +33,5 @@ services:
         value: helixhub-artifacts
       - key: S3_REGION
         value: auto
-      - key: HELIX_UPLOAD_API_KEY
-        generateValue: true
       - key: CORS_ORIGINS
         sync: false

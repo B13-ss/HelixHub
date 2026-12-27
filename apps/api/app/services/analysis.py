@@ -48,7 +48,8 @@ def extract_first_msa_query_sha256(content: bytes, fmt: str) -> str | None:
     query = "".join(chunks)
     if not query:
         return None
-    return validate_protein_sequence(query)["sha256"]
+    validation = validate_protein_sequence(query)
+    return validation["sha256"] if validation["valid"] else None
 
 
 def _validate_sha256(sequence_sha256: str) -> str:
@@ -126,10 +127,12 @@ async def queue_embedding_job(
     layers: list[int],
     pooling: str,
     include_projection: bool,
+    tenant_id: str = "public",
 ) -> dict:
     _, validation = _require_model_and_sequence(model_id, sequence)
     job = AnalysisJob(
         id=str(uuid4()),
+        tenant_id=tenant_id,
         job_type="protein_embedding",
         status="queued",
         model_id=model_id,
@@ -156,10 +159,12 @@ async def queue_token_probability_job(
     sequence: str,
     model_id: str,
     temperature: float,
+    tenant_id: str = "public",
 ) -> dict:
     _, validation = _require_model_and_sequence(model_id, sequence)
     job = AnalysisJob(
         id=str(uuid4()),
+        tenant_id=tenant_id,
         job_type="token_probabilities",
         status="queued",
         model_id=model_id,
@@ -184,10 +189,12 @@ async def lookup_msa_cache(
     sequence_sha256: str,
     database_bundle: str,
     store: S3ArtifactStore = artifact_store,
+    tenant_id: str = "public",
 ) -> dict:
     digest = _validate_sha256(sequence_sha256)
     result = await db.execute(
         select(MsaCacheEntry).where(
+            MsaCacheEntry.tenant_id == tenant_id,
             MsaCacheEntry.sequence_sha256 == digest,
             MsaCacheEntry.database_bundle == database_bundle,
         )
@@ -233,30 +240,53 @@ async def store_msa_artifact(
     filename: str,
     content: bytes,
     store: S3ArtifactStore = artifact_store,
+    tenant_id: str = "public",
 ) -> dict:
     digest = _validate_sha256(sequence_sha256)
     if not content:
         raise ValueError("Uploaded MSA file is empty.")
 
+    if not database_bundle or len(database_bundle) > 128 or any(
+        not (ch.isalnum() or ch in "._-") for ch in database_bundle
+    ):
+        raise ValueError("database_bundle must use only letters, digits, dot, underscore or hyphen.")
+
     lower_name = (filename or "alignment.a3m").lower()
-    if lower_name.endswith(".sto") or lower_name.endswith(".stockholm"):
+    if lower_name.endswith((".sto", ".stockholm")):
         fmt = "sto"
-    elif lower_name.endswith(".fa") or lower_name.endswith(".fasta"):
+    elif lower_name.endswith((".fa", ".fasta")):
         fmt = "fasta"
-    else:
+    elif lower_name.endswith(".a3m"):
         fmt = "a3m"
+    else:
+        raise ValueError("Unsupported MSA format. Use .a3m, .sto, .stockholm, .fa or .fasta.")
+
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("MSA upload must be valid UTF-8 text.") from exc
+    if fmt == "sto":
+        if not text.lstrip().startswith("# STOCKHOLM 1.0"):
+            raise ValueError("Stockholm uploads must start with '# STOCKHOLM 1.0'.")
+    elif not text.lstrip().startswith(">"):
+        raise ValueError("FASTA/A3M uploads must start with a FASTA header ('>').")
 
     query_sha = extract_first_msa_query_sha256(content, fmt)
+    if fmt in ("a3m", "fasta") and query_sha is None:
+        raise ValueError("Could not extract a valid query sequence from the MSA upload.")
     if query_sha is not None and query_sha != digest:
         raise ValueError(
             f"MSA query sequence SHA-256 ({query_sha[:12]}...) does not match target digest ({digest[:12]}...)."
         )
     depth = count_alignment_depth(content, fmt)
-    key = store.msa_key(database_bundle, digest, fmt)
+    if depth < 1:
+        raise ValueError("MSA upload does not contain any alignment records.")
+    key = store.msa_key(database_bundle, digest, fmt, tenant_id=tenant_id)
     store.put_bytes(key, content, content_type="text/plain; charset=utf-8")
 
     result = await db.execute(
         select(MsaCacheEntry).where(
+            MsaCacheEntry.tenant_id == tenant_id,
             MsaCacheEntry.sequence_sha256 == digest,
             MsaCacheEntry.database_bundle == database_bundle,
         )
@@ -265,6 +295,7 @@ async def store_msa_artifact(
     if entry is None:
         entry = MsaCacheEntry(
             id=str(uuid4()),
+            tenant_id=tenant_id,
             sequence_sha256=digest,
             database_bundle=database_bundle,
             format=fmt,
@@ -281,7 +312,7 @@ async def store_msa_artifact(
 
     await db.commit()
     await db.refresh(entry)
-    return await lookup_msa_cache(db, digest, database_bundle, store=store)
+    return await lookup_msa_cache(db, digest, database_bundle, store=store, tenant_id=tenant_id)
 
 
 async def queue_mutagenesis_job(
@@ -290,6 +321,7 @@ async def queue_mutagenesis_job(
     model_id: str,
     mutations: list[dict],
     outputs: list[str],
+    tenant_id: str = "public",
 ) -> dict:
     _, validation = _require_model_and_sequence(model_id, sequence)
     normalized = validation["normalized_sequence"]
@@ -318,6 +350,7 @@ async def queue_mutagenesis_job(
 
     job = AnalysisJob(
         id=str(uuid4()),
+        tenant_id=tenant_id,
         job_type="in_silico_mutagenesis",
         status="queued",
         model_id=model_id,
@@ -338,33 +371,36 @@ async def queue_mutagenesis_job(
     return _serialize_mutagenesis_job(job)
 
 
-async def get_mutagenesis_job(db: AsyncSession, job_id: str) -> dict | None:
+async def get_mutagenesis_job(db: AsyncSession, job_id: str, tenant_id: str = "public") -> dict | None:
     result = await db.execute(
         select(AnalysisJob).where(
             AnalysisJob.id == job_id,
             AnalysisJob.job_type == "in_silico_mutagenesis",
+            AnalysisJob.tenant_id == tenant_id,
         )
     )
     job = result.scalar_one_or_none()
     return _serialize_mutagenesis_job(job) if job is not None else None
 
 
-async def get_embedding_job(db: AsyncSession, job_id: str) -> dict | None:
+async def get_embedding_job(db: AsyncSession, job_id: str, tenant_id: str = "public") -> dict | None:
     result = await db.execute(
         select(AnalysisJob).where(
             AnalysisJob.id == job_id,
             AnalysisJob.job_type == "protein_embedding",
+            AnalysisJob.tenant_id == tenant_id,
         )
     )
     job = result.scalar_one_or_none()
     return _serialize_embedding_job(job) if job is not None else None
 
 
-async def get_token_probability_job(db: AsyncSession, job_id: str) -> dict | None:
+async def get_token_probability_job(db: AsyncSession, job_id: str, tenant_id: str = "public") -> dict | None:
     result = await db.execute(
         select(AnalysisJob).where(
             AnalysisJob.id == job_id,
             AnalysisJob.job_type == "token_probabilities",
+            AnalysisJob.tenant_id == tenant_id,
         )
     )
     job = result.scalar_one_or_none()

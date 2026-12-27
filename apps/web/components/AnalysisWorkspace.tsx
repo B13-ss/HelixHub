@@ -61,7 +61,7 @@ export function AnalysisWorkspace() {
   const [seqError, setSeqError] = useState<string | null>(null);
   const [checkingCache, setCheckingCache] = useState(false);
   const [uploadingMsa, setUploadingMsa] = useState(false);
-  const [uploadApiKey, setUploadApiKey] = useState("");
+  const [apiKey, setApiKey] = useState("");
 
   const [position, setPosition] = useState<number>(defaultPreset.suggestedMutations[0].position);
   const [mutant, setMutant] = useState<string>(defaultPreset.suggestedMutations[0].mutant);
@@ -177,9 +177,9 @@ export function AnalysisWorkspace() {
     }
     setCheckingCache(true);
     try {
-      const val = await validateSequence(normalized);
+      const val = await validateSequence(normalized, undefined, apiKey);
       setSha256(val.sha256);
-      const cache = await lookupMsaCache(val.sha256, bundle);
+      const cache = await lookupMsaCache(val.sha256, bundle, apiKey);
       setMsaCache(cache);
     } catch (err) {
       setSeqError(err instanceof Error ? err.message : "Failed to reach HelixHub API.");
@@ -193,8 +193,8 @@ export function AnalysisWorkspace() {
     setSeqError(null);
     setUploadingMsa(true);
     try {
-      const digest = sha256 || (await validateSequence(normalized)).sha256;
-      const result = await uploadMsaArtifact(digest, file, bundle, uploadApiKey);
+      const digest = sha256 || (await validateSequence(normalized, undefined, apiKey)).sha256;
+      const result = await uploadMsaArtifact(digest, file, bundle, apiKey);
       setMsaCache(result);
     } catch (err) {
       setSeqError(err instanceof Error ? err.message : "MSA upload failed.");
@@ -237,7 +237,7 @@ export function AnalysisWorkspace() {
         model_id: modelId,
         mutations,
         outputs: ["logits", "metrics", "embedding"],
-      });
+      }, apiKey);
       setMutJob(queued);
       setTrayTab("deltas");
     } catch (err) {
@@ -261,7 +261,7 @@ export function AnalysisWorkspace() {
         pooling: "mean",
         layers: [-1],
         include_projection: true,
-      });
+      }, apiKey);
       setEmbJob(queued);
       setTrayTab("provenance");
     } catch (err) {
@@ -279,12 +279,12 @@ export function AnalysisWorkspace() {
     }
     setSubmittingProb(true);
     try {
-      const queued = await queueTokenProbabilityJob(normalized, modelId, 1.0);
+      const queued = await queueTokenProbabilityJob(normalized, modelId, 1.0, apiKey);
       setProbJob(queued);
       setTrayTab("provenance");
       setTimeout(async () => {
         try {
-          const refreshed = await getTokenProbabilityJob(queued.id);
+          const refreshed = await getTokenProbabilityJob(queued.id, apiKey);
           setProbJob(refreshed);
         } catch {
           // keep current state
@@ -302,7 +302,7 @@ export function AnalysisWorkspace() {
     setLoadingPdb(true);
     try {
       const acc = uniprotId.trim().toUpperCase();
-      const pdb = await fetchAlphaFoldPdb(acc);
+      const pdb = await fetchAlphaFoldPdb(acc, apiKey);
       setPdbData(pdb);
       setPdbLabel(`AF-${acc}-F1-v4`);
     } catch (err) {
@@ -394,7 +394,7 @@ export function AnalysisWorkspace() {
     const snippet = [
       "from helix import HelixClient",
       "",
-      'with HelixClient("http://localhost:8000") as client:',
+      'with HelixClient("http://localhost:8000", api_key="YOUR_API_KEY") as client:',
       `    seq = "${seq}"`,
       `    job = client.submit_mutagenesis(seq, ${mutJson}, model_id="${modelId}")`,
       '    print(job["status"], job["adapter_configured"])',
@@ -464,6 +464,22 @@ export function AnalysisWorkspace() {
       {/* Asymmetric Split Console: Left Control Column + Main 3D Stage */}
       <div className="ws-split">
         <aside className="ws-sidebar" aria-label="Analysis controls">
+          <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--border)" }}>
+            <label className="field-label" htmlFor="helixhub-api-key">Workspace API key</label>
+            <input
+              id="helixhub-api-key"
+              className="input"
+              type="password"
+              autoComplete="off"
+              placeholder="Required for hosted API access"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              style={{ width: "100%", marginTop: 5 }}
+            />
+            <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 4 }}>
+              Sent only with API requests; not saved by this page. Requires read, submit and upload scopes for all workspace tools.
+            </div>
+          </div>
           <div className="ws-tabs" role="tablist">
             <button
               type="button"
@@ -572,14 +588,6 @@ export function AnalysisWorkspace() {
                       </div>
                     )}
                     <div className="row-inline" style={{ marginTop: 10 }}>
-                      <input
-                        className="input"
-                        type="password"
-                        placeholder="Optional X-API-Key"
-                        value={uploadApiKey}
-                        onChange={(e) => setUploadApiKey(e.target.value)}
-                        style={{ padding: "6px 8px", fontSize: 11, flex: 1, minWidth: 120 }}
-                      />
                       <label className="btn btn-sm">
                         <FileUp size={12} /> {uploadingMsa ? "Uploading…" : "Upload .a3m"}
                         <input
@@ -1030,7 +1038,7 @@ export function AnalysisWorkspace() {
                 <pre style={{ margin: 0, whiteSpace: "pre-wrap", color: "var(--text-secondary)", fontSize: 11.5 }}>
 {`from helix import HelixClient
 
-with HelixClient("http://localhost:8000") as client:
+with HelixClient("http://localhost:8000", api_key="YOUR_API_KEY") as client:
     seq = "${normalized.slice(0, 64)}${normalized.length > 64 ? "…" : ""}"
     job = client.submit_mutagenesis(seq, ${JSON.stringify(mutations.slice(0, 3))}, model_id="${modelId}")
     print(job["status"], job["adapter_configured"])`}

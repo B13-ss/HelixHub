@@ -40,10 +40,11 @@ class AnalysisJob(Base):
 class MsaCacheEntry(Base):
     __tablename__ = "msa_cache_entries"
     __table_args__ = (
-        UniqueConstraint("sequence_sha256", "database_bundle", name="uq_msa_sha_bundle"),
+        UniqueConstraint("tenant_id", "sequence_sha256", "database_bundle", name="uq_msa_tenant_sha_bundle"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(128), index=True, default="public")
     sequence_sha256: Mapped[str] = mapped_column(String(64), index=True)
     database_bundle: Mapped[str] = mapped_column(String(128), index=True)
     format: Mapped[str] = mapped_column(String(16))

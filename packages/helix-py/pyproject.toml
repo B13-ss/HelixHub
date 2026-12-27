@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "helix-py"
-version = "0.2.0"
+version = "0.3.0"
 description = "Python SDK and CLI for HelixHub: protein sequence validation, MSA cache lookup, and AlphaFold DB streaming."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,9 +24,9 @@ classifiers = [
 dependencies = ["httpx>=0.27,<1.0"]
 
 [project.urls]
-Homepage = "https://github.com/helixhub/helixhub"
-Repository = "https://github.com/helixhub/helixhub"
-Issues = "https://github.com/helixhub/helixhub/issues"
+Homepage = "https://github.com/B13-ss/HelixHub"
+Repository = "https://github.com/B13-ss/HelixHub"
+Issues = "https://github.com/B13-ss/HelixHub/issues"
 
 [project.scripts]
 helix = "helix.cli:main"

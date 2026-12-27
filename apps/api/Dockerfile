@@ -18,6 +18,8 @@ WORKDIR /app
 RUN groupadd --system helix && useradd --system --gid helix helix
 COPY --from=builder /opt/venv /opt/venv
 COPY apps/api/app /app/app
+COPY apps/api/migrations /app/migrations
+COPY apps/api/alembic.ini /app/alembic.ini
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -25,4 +27,4 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 USER helix
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "python -m app.db.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
