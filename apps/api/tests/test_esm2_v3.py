@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import math
-from types import SimpleNamespace
-import pytest
-
 from app.adapters.esm2 import ESM2Adapter, STANDARD_ALPHABET, classify_delta_logp
 from app.services.catalog import find_model, list_models
 

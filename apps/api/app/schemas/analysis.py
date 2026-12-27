@@ -7,7 +7,7 @@ JobStatus = Literal["queued", "running", "completed", "succeeded", "failed"]
 
 class ProvenanceBlock(BaseModel):
     model_id: str
-    model_revision: str = "main"
+    model_revision: str = "unpinned"
     transformers_version: str = "not_installed"
     torch_version: str = "not_installed"
     device: str = "none"

@@ -152,11 +152,12 @@ _BASE_REGISTRY: list[dict] = [
 
 
 def _runtime_status_for(entry: dict) -> str:
-    if entry["model_id"].startswith("esmc"):
+    mid = entry["model_id"].lower()
+    if mid.startswith("esmc"):
         if esmc_adapter.weights_loaded:
             return "ready"
         return "configured_unverified" if esmc_adapter.is_configured else "weights_not_mounted"
-    if "protein_embedding" in entry["supported_tasks"]:
+    if mid.startswith("esm2"):
         if esm2_adapter.weights_loaded:
             return "ready"
         return "configured_unverified" if esm2_adapter.is_configured else "weights_not_mounted"

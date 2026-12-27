@@ -122,7 +122,6 @@ def compute_biophysics(sequence: str) -> dict:
 
 def compute_mutation_deltas(sequence: str, mutations: list[dict]) -> list[dict]:
     """Compute exact residue-level physicochemical deltas for each staged point mutation."""
-    seq = "".join(sequence.split()).upper()
     deltas: list[dict] = []
     for mut in mutations:
         pos = int(mut["position"])

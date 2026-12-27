@@ -51,7 +51,8 @@ def _try_store_json(key: str, data: dict) -> str | None:
             json.dumps(data).encode("utf-8"),
             content_type="application/json",
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("Failed to persist artifact %s: %s", key, exc)
         return None
 
 
@@ -92,7 +93,7 @@ async def process_analysis_job(job_id: str) -> None:
                     "neural_logits_available": job.adapter_configured,
                 }
                 job.message = (
-                    "Completed deterministic biophysics + zero-shot ESM-2 delta log P scoring."
+                    f"Completed deterministic biophysics + zero-shot {active_adapter.model_id} delta log P scoring."
                     if job.adapter_configured
                     else "Completed deterministic biophysics. Neural delta log P skipped (adapter_configured=false)."
                 )
@@ -109,7 +110,7 @@ async def process_analysis_job(job_id: str) -> None:
                 job.provenance_payload = emb.get("provenance")
                 if job.adapter_configured and emb.get("embedding") is not None:
                     job.artifact_uri = _try_store_json(
-                        f"embeddings/{job.sequence_sha256}/{job.id}.json",
+                        artifact_store.scoped_artifact_key("embeddings", job.sequence_sha256, job.id, tenant_id=job.tenant_id),
                         {"shape": emb["shape"], "embedding": emb["embedding"], "provenance": emb["provenance"]},
                     )
                 job.result_payload = {
@@ -117,7 +118,7 @@ async def process_analysis_job(job_id: str) -> None:
                     "projection": emb.get("projection"),
                 }
                 job.message = (
-                    "Completed deterministic biophysics + real ESM-2 embeddings."
+                    f"Completed deterministic biophysics + real {active_adapter.model_id} embeddings."
                     if job.adapter_configured
                     else "Completed deterministic biophysics. Neural embeddings skipped (adapter_configured=false)."
                 )
@@ -132,7 +133,7 @@ async def process_analysis_job(job_id: str) -> None:
                 job.provenance_payload = prob.get("provenance")
                 if job.adapter_configured and prob.get("matrix") is not None:
                     job.artifact_uri = _try_store_json(
-                        f"probabilities/{job.sequence_sha256}/{job.id}.json",
+                        artifact_store.scoped_artifact_key("probabilities", job.sequence_sha256, job.id, tenant_id=job.tenant_id),
                         {
                             "alphabet": prob["alphabet"],
                             "positions": prob["positions"],
@@ -146,7 +147,7 @@ async def process_analysis_job(job_id: str) -> None:
                     "matrix": prob.get("matrix"),
                 }
                 job.message = (
-                    "Completed deterministic biophysics + real 20 x L token probabilities."
+                    f"Completed deterministic biophysics + real {active_adapter.model_id} 20 x L token probabilities."
                     if job.adapter_configured
                     else "Completed deterministic biophysics. Neural token probabilities skipped (adapter_configured=false)."
                 )

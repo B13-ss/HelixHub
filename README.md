@@ -10,7 +10,7 @@ An open-source computational protein science platform bringing together sequence
 
 <p>
   <a href="https://github.com/B13-ss/HelixHub/actions/workflows/ci.yml"><img src="https://github.com/B13-ss/HelixHub/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/development-v1.3.0--prep-D7FF00?labelColor=111111&style=flat-square" alt="Development version">
+  <img src="https://img.shields.io/badge/development-v1.5.2--alpha-D7FF00?labelColor=111111&style=flat-square" alt="Development version">
   <a href="https://github.com/B13-ss/HelixHub/blob/main/LICENSE"><img src="https://img.shields.io/github/license/B13-ss/HelixHub?style=flat-square&color=D7FF00&labelColor=111111" alt="License"></a>
   <a href="https://github.com/B13-ss/HelixHub/stargazers"><img src="https://img.shields.io/github/stars/B13-ss/HelixHub?style=flat-square&color=D7FF00&labelColor=111111" alt="Stars"></a>
   <a href="https://github.com/B13-ss/HelixHub/network/members"><img src="https://img.shields.io/github/forks/B13-ss/HelixHub?style=flat-square&color=D7FF00&labelColor=111111" alt="Forks"></a>
@@ -24,7 +24,7 @@ An open-source computational protein science platform bringing together sequence
   <img src="https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
   <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/PostgreSQL-SQLAlchemy%202.0-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
-  <img src="https://img.shields.io/badge/3Dmol.js-Molecular%20Viewer-7C3AED?style=flat-square" alt="3Dmol.js">
+  <img src="https://img.shields.io/badge/Three.js-Molecular%20Viewer-7C3AED?style=flat-square" alt="3Dmol.js">
   <img src="https://img.shields.io/badge/Storage-S3%20%7C%20MinIO%20%7C%20R2-C72E49?style=flat-square" alt="Object storage">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
 </p>
@@ -53,7 +53,7 @@ An open-source computational protein science platform bringing together sequence
 
 HelixHub is a computational protein science monorepo built around a simple principle: **make scientific workflows easier to run, inspect, and reproduce without overstating what the software has actually computed.**
 
-It combines a FastAPI backend, a Next.js + 3Dmol.js molecular workbench, and a lightweight Python SDK/CLI. The platform focuses on pre-flight validation, sequence and structure utilities, reusable multiple-sequence-alignment artifacts, mutation analysis, and evidence-aware reporting.
+It combines a FastAPI backend, a Next.js + Three.js molecular workbench, and a lightweight Python SDK/CLI. The platform focuses on pre-flight validation, sequence and structure utilities, reusable multiple-sequence-alignment artifacts, mutation analysis, and evidence-aware reporting.
 
 ### The HelixHub visual language
 
@@ -122,7 +122,7 @@ The project identity uses a high-contrast **neon chartreuse + black** palette.
 
 ### Platform infrastructure
 - FastAPI backend with OpenAPI documentation.
-- Next.js workspace with 3Dmol.js visualization.
+- Next.js workspace with Three.js visualization.
 - Python SDK and CLI.
 - Database-backed analysis-job queue with atomic claiming and stale-job recovery.
 - Scoped API-key access: `read`, `submit`, and `upload`.
@@ -159,7 +159,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    WEB["Next.js + 3Dmol.js<br/>apps/web"]
+    WEB["Next.js + Three.js<br/>apps/web"]
     SDK["Python SDK / CLI<br/>packages/helix-py"]
     API["FastAPI<br/>apps/api"]
     CORE["Analysis services"]
