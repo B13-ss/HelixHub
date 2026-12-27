@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/helixhub-banner.png" alt="HelixHub — Protein Intelligence Platform" width="100%">
+<img src="docs/assets/helixhub-readme-banner-1600x500.png" alt="HelixHub — Protein Intelligence Platform" width="100%">
 
 # HELIXHUB
 
