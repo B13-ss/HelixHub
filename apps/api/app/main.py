@@ -20,7 +20,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     description="Protein-first open platform for biological AI and reproducible bioinformatics.",
-    version="1.2.0-alpha",
+    version="1.3.0-alpha",
     lifespan=lifespan,
 )
 app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.rate_limit_per_minute)

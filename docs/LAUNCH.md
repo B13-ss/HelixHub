@@ -1,63 +1,59 @@
-# HelixHub Community Launch Kit
+# HelixHub community launch plan
 
-Ready-to-post, hype-free technical announcements tailored to each community.
+The objective is qualified feedback and reproducible adoption—not vanity metrics. Never promise hundreds of stars, research-grade accuracy, free GPU inference, or a live demo unless independently verified.
 
----
+## Before posting
 
-## 1. Reddit (`r/bioinformatics`)
+1. Make the repository About text/topics match `GITHUB_SETUP.md`.
+2. Add a screenshot/GIF captured from the actual deployed web workbench.
+3. Confirm CI, API health, web routes, database migrations and worker processing.
+4. Publish a tagged release only after the release checklist is complete.
+5. Include limitations: single ProteinGym assay results do not establish general mutation-effect accuracy; model scores are not experimental evidence.
 
-**Title:** I built HelixHub — an open-source, zero-GPU pre-flight validator, SHA-256 MSA cache, and 3Dmol.js mutagenesis workbench (MIT)
+## Recommended order
 
-**Body:**
-Running protein modeling pipelines (AF3/Boltz-2/ESM-2) usually breaks in the same mundane ways: recomputing identical `.a3m` MSAs, catching wildtype residue mismatches *after* a GPU job starts, or fighting dependency mismatches just to inspect a residue on a PDB structure.
+- **GitHub:** improve About, social preview, README, examples and release notes.
+- **r/bioinformatics:** share a technical walkthrough focused on reproducibility, MSA integrity and provenance. Read community rules first; avoid promotional-only posts.
+- **r/MachineLearning:** post only if the benchmark methodology, baselines and reproducibility artifacts are available.
+- **r/Python:** focus on SDK/API design and a runnable example, not broad scientific claims.
+- **Hacker News:** use Show HN after a public demo works without manual intervention. Be available to answer technical questions.
+- **X / LinkedIn:** publish a short screen recording from the real application and link to the benchmark methodology.
+- **Awesome lists:** submit only to lists whose scope fits; follow each repository's contribution rules and do not open duplicate PRs.
 
-I just open-sourced **HelixHub v0.2** (FastAPI + Next.js + `helix-py` SDK/CLI, MIT license) to tackle the pre-flight and caching layer cleanly:
+## Draft: Show HN
 
-- **Single-source-of-truth validation:** `helix validate` normalizes FASTA/raw sequences, flags ambiguous symbols (`BJOUXZ`), computes SHA-256 digests, and blocks out-of-bounds / wildtype-mismatch / synonymous point mutations before queueing compute.
-- **Content-addressed MSA cache:** Keyed by `(sequence_sha256, database_bundle)` backed by PostgreSQL + S3/MinIO/R2 with presigned downloads and optional `X-API-Key` write protection.
-- **Zero-GPU biophysics:** Exact MW, bisection `pI`, net charge at pH 7.0, Kyte-Doolittle `GRAVY`, aromaticity, and per-mutation ΔMW/Δhydropathy/Δcharge profiles.
-- **Live 3Dmol.js + AlphaFold DB streaming:** Load real structures (e.g., `P04637` / TP53) by UniProt ID, color by pLDDT, and highlight staged mutations directly in 3D.
-- **No fake inference:** Neural adapters (`HELIX_ENABLE_LOCAL_ESM=true`) are strictly opt-in; when disabled, the API honestly returns `adapter_configured: false`.
-
-Quick CLI test:
-```bash
-pip install -e packages/helix-py
-helix validate MKWVTFISLLFLFSSAYS
-helix fetch-pdb P04637 --out tp53.pdb
-```
-
-Would love feedback from anyone managing shared MSA caches or self-hosting Boltz-2/ESM-2 — especially on what pre-flight checks (e.g., `.h5ad` Ensembl ID checks for Geneformer or receptor length checks for DiffDock-L) you'd want added next.
-
----
-
-## 2. Biostars
-
-**Title:** HelixHub: Open-source SHA-256 MSA caching, pre-flight mutation validation, and AlphaFold DB streaming CLI (`helix-py`)
+**Title:** Show HN: HelixHub – Open-source protein sequence, structure and mutation analysis
 
 **Body:**
-Sharing a small open-source toolkit we put together for labs and developers running protein modeling workflows who want reproducible input validation and alignment caching before hitting GPU workers.
 
-Key features:
-- **CLI & Python SDK (`helix-py`, Python ≥3.10):** FASTA parsing, sequence normalization, SHA-256 digesting, MSA cache lookups, and HTTP-streamed AlphaFold DB v4 PDB downloads (`stream_alphafold_pdb`).
-- **API & Web Workbench (FastAPI + Next.js + 3Dmol.js):** Upload `.a3m`/`.sto`/`.fasta` alignments once per `(sequence_sha256, database_bundle)`, stage point mutations with automatic wildtype verification, inspect deterministic biophysical deltas (MW, pI, GRAVY, charge), and highlight mutated residues in 3D with pLDDT coloring.
-- **Strict honesty on model execution:** Local ESM-2 inference is opt-in via `HELIX_ENABLE_LOCAL_ESM=true`; otherwise jobs report `adapter_configured: false` instead of mocking outputs.
+HelixHub is an open-source computational protein analysis platform combining a FastAPI backend, a Next.js/3Dmol.js workbench and a Python SDK. It brings together deterministic sequence and structure analysis, MSA conservation, mutation-context reports and optional ESM model adapters.
 
-Deployable locally via `docker compose up --build` or on free tiers (Neon/Supabase + Cloudflare R2 + Render + Vercel). Happy to take suggestions on alignment format support (`.a3m`/`.sto`/`.mmCIF`) or dataset streaming priorities.
+A design goal is to keep deterministic calculations, model-derived scores and experimental measurements separate, with provenance attached to results. The project is still in active development; we are looking for feedback on scientific validation, API design and reproducibility.
 
----
+Repository: https://github.com/B13-ss/HelixHub
 
-## 3. X / LinkedIn
+Demo: [add only after a verified public deployment]
 
-**Post:**
-Too many protein AI workflows fail *before* the GPU even starts: mismatched wildtype residues, recomputed `.a3m` alignments, and messy PDB downloads.
+Benchmark details and limitations: [link to the exact reproducibility report]
 
-Introducing **HelixHub v0.2** (MIT, open source):
-- Zero-GPU pre-flight sequence & mutation validation (`helix-py` SDK + CLI)
-- Content-addressed SHA-256 MSA cache (PostgreSQL + S3/MinIO/R2)
-- Exact biophysical descriptors & point-mutation deltas (MW, pI, GRAVY, charge)
-- Live 3Dmol.js viewer streaming AlphaFold DB v4 PDBs with mutation highlighting
-- Strict scientific honesty: no fake neural outputs (`adapter_configured: false` until real ESM-2 weights are enabled)
+## Draft: Reddit / bioinformatics
 
-Deploys locally with one `docker compose up --build` or on $0/month free tiers (Neon + Cloudflare R2 + Render + Vercel).
+**Title:** I’m building an open-source protein analysis platform; looking for feedback on reproducibility and MSA workflows
 
-If you work in protein engineering or bio-ML, what pre-flight check would save you the most debugging time?
+**Body:**
+
+I’m working on HelixHub, a platform that combines sequence and structure analysis, MSA conservation, mutation-context reporting and optional protein language model adapters. One design choice is to keep deterministic calculations, model predictions and experimental measurements explicitly separate.
+
+I’d appreciate feedback from people who work with protein sequences, alignments or variant-effect assays—especially on validation design and which workflows are genuinely useful. The project and current limitations are documented here: https://github.com/B13-ss/HelixHub
+
+This is a request for technical feedback, not a claim that the platform is clinically validated or a replacement for established tools.
+
+## Draft: X / LinkedIn
+
+Building HelixHub: an open-source computational protein intelligence platform for sequence, structure, MSA and mutation analysis. It separates deterministic results, model-derived scores and experimental evidence, and aims to make workflows reproducible. Looking for feedback from bioinformatics researchers and Python developers.
+
+#Bioinformatics #ComputationalBiology #OpenSource #ProteinScience
+
+## Metrics that matter
+
+Track successful first-run installs, API jobs completed, repeat users, issues with reproducible test cases, external contributions and benchmark reproductions. GitHub stars are a secondary signal, not proof of scientific value.

@@ -14,15 +14,23 @@ class ApiIdentity:
 
 
 def _configured_keys() -> list[tuple[str, frozenset[str], str]]:
-    """Read HASH|scope1,scope2|tenant entries; raw API keys are never stored."""
+    """Read HASH|scope1 scope2|tenant entries; raw API keys are never stored."""
     entries = []
     for item in (settings.helix_api_key_hashes or "").split(","):
         parts = item.strip().split("|")
         if len(parts) != 3:
             continue
         digest, scopes, tenant = parts
-        if len(digest) == 64:
-            entries.append((digest.lower(), frozenset(s.strip() for s in scopes.split() if s.strip()), tenant))
+        scope_set = frozenset(s.strip() for s in scopes.split() if s.strip())
+        if (
+            len(digest) == 64
+            and all(ch in "0123456789abcdefABCDEF" for ch in digest)
+            and scope_set
+            and scope_set <= {"read", "submit", "upload"}
+            and tenant.strip()
+            and len(tenant) <= 128
+        ):
+            entries.append((digest.lower(), scope_set, tenant))
     return entries
 
 

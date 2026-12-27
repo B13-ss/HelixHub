@@ -8,7 +8,7 @@ from app.services.analysis import (
     queue_mutagenesis_job,
     store_msa_artifact,
 )
-from app.storage.s3 import count_alignment_depth
+from app.storage.s3 import S3ArtifactStore, count_alignment_depth
 from app.worker.runner import process_analysis_job
 
 
@@ -17,8 +17,15 @@ class FakeArtifactStore:
         self.objects: dict[str, bytes] = {}
 
     @staticmethod
-    def msa_key(bundle: str, sha: str, fmt: str = "a3m") -> str:
-        return f"msa/{bundle}/{sha}.{fmt}"
+    def msa_key(
+        bundle: str,
+        sha: str,
+        fmt: str = "a3m",
+        tenant_id: str = "public",
+    ) -> str:
+        return S3ArtifactStore.msa_key(
+            bundle, sha, fmt, tenant_id=tenant_id
+        )
 
     def uri_for(self, key: str) -> str:
         return f"s3://test-bucket/{key}"

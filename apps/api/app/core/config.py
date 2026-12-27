@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     rate_limit_per_minute: int = 120
     max_request_bytes: int = 12_000_000
+    max_msa_upload_bytes: int = 25_000_000
     request_timeout_seconds: float = 60.0
 
     # Comma-separated SHA-256|scope scope|tenant entries. Raw keys are never stored.
@@ -75,7 +76,7 @@ class Settings(BaseSettings):
     helix_esm_model_id: str = "facebook/esm2_t6_8M_UR50D"
     helix_enable_local_esmc: bool = False
     helix_esm_model_revision: str | None = None
-    helix_run_in_process_worker: bool = True
+    helix_run_in_process_worker: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

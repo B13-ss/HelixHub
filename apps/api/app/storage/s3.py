@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import hashlib
 from pathlib import Path
 from app.core.config import settings
 
@@ -38,9 +39,10 @@ class S3ArtifactStore:
         return self._client
 
     @staticmethod
-    def msa_key(database_bundle: str, sequence_sha256: str, fmt: str = "a3m") -> str:
+    def msa_key(database_bundle: str, sequence_sha256: str, fmt: str = "a3m", tenant_id: str = "public") -> str:
         safe_bundle = database_bundle.strip().replace("/", "_")
-        return f"msa/{safe_bundle}/{sequence_sha256.lower()}.{fmt}"
+        tenant_namespace = hashlib.sha256(tenant_id.encode("utf-8")).hexdigest()[:24]
+        return f"tenants/{tenant_namespace}/msa/{safe_bundle}/{sequence_sha256.lower()}.{fmt}"
 
     @staticmethod
     def structure_key(sequence_sha256: str, fmt: str = "pdb") -> str:

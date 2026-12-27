@@ -166,6 +166,13 @@ export type EmbeddingJobResult = {
   message: string;
 };
 
+function apiHeaders(apiKey?: string, json = true): HeadersInit {
+  const headers: Record<string, string> = {};
+  if (json) headers["Content-Type"] = "application/json";
+  if (apiKey?.trim()) headers["X-API-Key"] = apiKey.trim();
+  return headers;
+}
+
 async function parseJsonOrThrow<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = await response.text();
@@ -188,10 +195,11 @@ export async function getModels(): Promise<Model[]> {
 export async function validateSequence(
   sequence: string,
   sequenceId?: string,
+  apiKey?: string,
 ): Promise<SequenceValidationResult> {
   const response = await fetch(`${API_URL}/api/v1/sequences/validate`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(apiKey),
     body: JSON.stringify({ sequence, sequence_id: sequenceId ?? null }),
   });
   return parseJsonOrThrow<SequenceValidationResult>(response);
@@ -200,9 +208,11 @@ export async function validateSequence(
 export async function lookupMsaCache(
   sha256: string,
   bundle = "uniref90_mgnify_pdb",
+  apiKey?: string,
 ): Promise<MsaCacheLookupResult> {
   const qs = new URLSearchParams({ database_bundle: bundle }).toString();
   const response = await fetch(`${API_URL}/api/v1/msa/cache/${encodeURIComponent(sha256)}?${qs}`, {
+    headers: apiHeaders(apiKey, false),
     cache: "no-store",
   });
   return parseJsonOrThrow<MsaCacheLookupResult>(response);
@@ -217,7 +227,7 @@ export async function uploadMsaArtifact(
   const qs = new URLSearchParams({ database_bundle: bundle }).toString();
   const form = new FormData();
   form.append("file", file);
-  const headers: HeadersInit = apiKey?.trim() ? { "X-API-Key": apiKey.trim() } : {};
+  const headers = apiHeaders(apiKey, false);
   const response = await fetch(
     `${API_URL}/api/v1/msa/cache/${encodeURIComponent(sha256)}/upload?${qs}`,
     { method: "POST", headers, body: form },
@@ -227,10 +237,11 @@ export async function uploadMsaArtifact(
 
 export async function queueMutagenesisJob(
   payload: MutagenesisJobPayload,
+  apiKey?: string,
 ): Promise<MutagenesisJobResult> {
   const response = await fetch(`${API_URL}/api/v1/mutagenesis`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(apiKey),
     body: JSON.stringify({
       sequence: payload.sequence,
       model_id: payload.model_id ?? "esm2_t33_650M_UR50D",
@@ -241,8 +252,9 @@ export async function queueMutagenesisJob(
   return parseJsonOrThrow<MutagenesisJobResult>(response);
 }
 
-export async function getMutagenesisJob(jobId: string): Promise<MutagenesisJobResult> {
+export async function getMutagenesisJob(jobId: string, apiKey?: string): Promise<MutagenesisJobResult> {
   const response = await fetch(`${API_URL}/api/v1/mutagenesis/${encodeURIComponent(jobId)}`, {
+    headers: apiHeaders(apiKey, false),
     cache: "no-store",
   });
   return parseJsonOrThrow<MutagenesisJobResult>(response);
@@ -250,10 +262,11 @@ export async function getMutagenesisJob(jobId: string): Promise<MutagenesisJobRe
 
 export async function queueEmbeddingJob(
   payload: EmbeddingJobPayload,
+  apiKey?: string,
 ): Promise<EmbeddingJobResult> {
   const response = await fetch(`${API_URL}/api/v1/embeddings`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(apiKey),
     body: JSON.stringify({
       sequence: payload.sequence,
       model_id: payload.model_id ?? "esm2_t33_650M_UR50D",
@@ -265,10 +278,10 @@ export async function queueEmbeddingJob(
   return parseJsonOrThrow<EmbeddingJobResult>(response);
 }
 
-export async function fetchAlphaFoldPdb(uniprotId: string): Promise<string> {
+export async function fetchAlphaFoldPdb(uniprotId: string, apiKey?: string): Promise<string> {
   const response = await fetch(
     `${API_URL}/api/v1/structures/alphafold/${encodeURIComponent(uniprotId.trim().toUpperCase())}`,
-    { cache: "no-store" },
+    { headers: apiHeaders(apiKey, false), cache: "no-store" },
   );
   if (!response.ok) {
     const body = await response.text();
@@ -281,10 +294,11 @@ export async function queueTokenProbabilityJob(
   sequence: string,
   modelId = "esm2-t6-8m",
   temperature = 1.0,
+  apiKey?: string,
 ): Promise<TokenProbabilityHeatmapResult> {
   const response = await fetch(`${API_URL}/api/v1/token-probabilities`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: apiHeaders(apiKey),
     body: JSON.stringify({ sequence, model_id: modelId, temperature }),
   });
   return parseJsonOrThrow<TokenProbabilityHeatmapResult>(response);
@@ -292,10 +306,11 @@ export async function queueTokenProbabilityJob(
 
 export async function getTokenProbabilityJob(
   jobId: string,
+  apiKey?: string,
 ): Promise<TokenProbabilityHeatmapResult> {
   const response = await fetch(
     `${API_URL}/api/v1/token-probabilities/${encodeURIComponent(jobId)}`,
-    { cache: "no-store" },
+    { headers: apiHeaders(apiKey, false), cache: "no-store" },
   );
   return parseJsonOrThrow<TokenProbabilityHeatmapResult>(response);
 }

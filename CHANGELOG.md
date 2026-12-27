@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — v1.3.0 preparation
+
+### Security and tenancy
+- Applied scoped API-key authentication to analysis, sequence validation and MSA endpoints.
+- Added tenant ownership filters to embedding, token-probability and mutagenesis job reads.
+- Scoped MSA cache records and object keys by tenant.
+- Bounded MSA uploads and added an explicit 413 response for oversized files.
+
+### Deployment
+- Docker startup now runs a legacy-aware Alembic migration bootstrap and honors Render's `PORT`.
+- Added an optional `render-worker.yaml` dedicated worker blueprint; note that Render background workers require a paid plan.
+- Added API-key digest generation instructions and required production configuration.
+
+### Community and packaging
+- Added Colab quickstart notebook, GitHub metadata guide, contribution/security docs and launch drafts.
+- Prepared Python SDK version 0.3.0 and a PyPI trusted-publishing workflow; no package has been published by this change.
+
+
 ## [1.2.0-alpha] - 2026-12-26
 
 ### Added — HelixHub Scientific Core
