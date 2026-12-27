@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     helix_enable_local_esmc: bool = False
     helix_esm_model_revision: str | None = None
     helix_run_in_process_worker: bool = False
+    training_artifact_dir: str = "data/training-artifacts"
+    training_artifact_backend: str = "local"
 
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

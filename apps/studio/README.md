@@ -16,7 +16,7 @@ from the main Next.js application in `../web`.
 ```bash
 cd apps/studio
 cp .env.example .env.local
-npm install
+npm ci
 npm run dev
 ```
 
@@ -27,13 +27,18 @@ Configure:
 
 ```dotenv
 VITE_API_URL=http://localhost:8000
-GEMINI_API_KEY=
 ```
 
-`GEMINI_API_KEY` is optional and is used only by the optional AI research
-copilot. It must be server-side; never expose it with a `VITE_` prefix. Without
-it, HelixHub scientific tools remain available and should continue to report
-model availability honestly.
+The Studio uses the HelixHub API for computational workflows and reports trainer
+availability from its live runtime. A trainer is unavailable when its actual
+dependencies or local weights are missing; no inference or training metrics are
+simulated.
+
+The Training Lab submits durable jobs to the API worker. The CPU Ridge trainer is
+available without GPU hardware; the optional ESM-2 probe requires
+`HELIX_ENABLE_LOCAL_ESM=true`, installed `torch` and `transformers`, and model
+weights available locally. Its sample dataset is explicitly synthetic and must
+not be treated as experimental evidence.
 
 To run the API:
 

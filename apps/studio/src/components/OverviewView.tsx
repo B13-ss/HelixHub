@@ -14,22 +14,10 @@ interface OverviewViewProps {
 
 const RELEASE_ROADMAP = [
   {
-    version: '1.4.0-rc1',
-    title: 'Foundation & Protein Core',
-    status: 'Current release candidate',
-    items: 'Repository audit, TypeScript CPU biophysical engines, 11 unit tests, allowlisted UniProt/RCSB proxies, runtime registry.',
-  },
-  {
-    version: '1.5.0',
-    title: 'Protein Intelligence Validation',
-    status: 'Planned target',
-    items: 'Expanded ProteinGym/DMS benchmark suite, DSSP hydrogen-bond SS annotation, multi-chain complex contacts.',
-  },
-  {
-    version: '1.6.0',
-    title: 'Unified Python Model Runtime',
-    status: 'Planned target',
-    items: 'Optional FastAPI + PyTorch worker sidecar for genuine ESM-2, ESMC, ESMFold, and ProteinMPNN weights.',
+    version: '1.6.0-alpha',
+    title: 'Training Lab & Scientific Integrity',
+    status: 'Current alpha',
+    items: 'Real CPU Ridge training, deterministic splits, held-out metrics, SHA-256 model artifacts, and optional local ESM-2 probes.',
   },
   {
     version: '1.7.0',
@@ -52,6 +40,7 @@ const FEATURE_INVENTORY = [
   { domain: 'Structure Intelligence', target: 'structure' as NavSectionId, state: 'Validated', detail: 'PDB/mmCIF parser, 3D backbone viewer, contact map, Ramachandran, Horn Kabsch RMSD' },
   { domain: 'Scientific Workflows', target: 'workflows' as NavSectionId, state: 'Validated', detail: 'Topological DAG runner with cycle detection, timing, and SHA-256 artifact digests' },
   { domain: 'Vertical AI Model Hub', target: 'vertical_ai' as NavSectionId, state: 'API-backed', detail: 'Catalog of 14 specialized domain models across 7 bioinformatics verticals + deterministic recommender (/api/v1/vertical-ai)' },
+  { domain: 'Training Lab', target: 'training_lab' as NavSectionId, state: 'API-backed', detail: 'CPU Ridge model fitting, held-out evaluation, provenance, and local-weight ESM-2 probes' },
   { domain: 'ESM-2 / ESMC / ESMFold', target: 'models' as NavSectionId, state: 'Unavailable', detail: 'Adapter specs registered; requires Python/PyTorch worker with local model weights' },
   { domain: 'Genomics / RNA-seq / Single-cell / Drug', target: 'genomics' as NavSectionId, state: 'Planned', detail: 'Explicitly unimplemented until dedicated validated engines are added in v2.0.0' },
 ];
@@ -86,7 +75,7 @@ export function OverviewView({
         <div className="p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-neutral-400">
-              <span className="text-[#D1FE17]">Release 1.4.0-rc1</span>
+              <span className="text-[#D1FE17]">Release 1.6.0-alpha</span>
               <span aria-hidden="true">·</span>
               <span>Engineering Audit &amp; Protein Intelligence</span>
             </div>
@@ -95,7 +84,7 @@ export function OverviewView({
             </h1>
             <p className="text-[15px] text-neutral-400 leading-relaxed max-w-2xl">
               Deterministic, CPU-executable protein sequence analysis, mutation physicochemical scoring,
-              evolutionary conservation, structural geometry, DAG workflows, and evidence-grounded research assistance.
+              evolutionary conservation, structural geometry, durable workflows, and real dataset-backed model training.
               Unloaded foundation models and future omics domains remain explicitly marked unavailable.
             </p>
           </div>
@@ -348,7 +337,7 @@ export function OverviewView({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {RELEASE_ROADMAP.map((r, idx) => {
-            const current = r.version === '1.4.0-rc1';
+            const current = r.version === '1.6.0-alpha';
             return (
               <div
                 key={r.version}

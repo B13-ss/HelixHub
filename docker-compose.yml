@@ -59,12 +59,15 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
       S3_REGION: ${S3_REGION:-us-east-1}
+      TRAINING_ARTIFACT_DIR: /app/training-artifacts
       HELIX_ENABLE_LOCAL_ESM: ${HELIX_ENABLE_LOCAL_ESM:-false}
       HELIX_ENABLE_LOCAL_ESMC: ${HELIX_ENABLE_LOCAL_ESMC:-false}
       HELIX_ESM_MODEL_ID: ${HELIX_ESM_MODEL_ID:-facebook/esm2_t6_8M_UR50D}
       HELIX_RUN_IN_PROCESS_WORKER: "false"
     ports:
       - "8000:8000"
+    volumes:
+      - helixhub_trainingdata:/app/training-artifacts
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,6 +93,7 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
       S3_REGION: ${S3_REGION:-us-east-1}
+      TRAINING_ARTIFACT_DIR: /app/training-artifacts
       HELIX_ENABLE_LOCAL_ESM: ${HELIX_ENABLE_LOCAL_ESM:-false}
       HELIX_ENABLE_LOCAL_ESMC: ${HELIX_ENABLE_LOCAL_ESMC:-false}
       HELIX_ESM_MODEL_ID: ${HELIX_ESM_MODEL_ID:-facebook/esm2_t6_8M_UR50D}
@@ -98,6 +102,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+    volumes:
+      - helixhub_trainingdata:/app/training-artifacts
 
   studio:
     build:
@@ -105,7 +111,6 @@ services:
     environment:
       PORT: "5173"
       VITE_API_URL: http://api:8000
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     ports:
       - "5173:5173"
     depends_on:
@@ -127,3 +132,4 @@ services:
 volumes:
   helixhub_pgdata:
   helixhub_miniodata:
+  helixhub_trainingdata:

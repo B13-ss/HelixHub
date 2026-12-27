@@ -27,7 +27,7 @@ from app.workflows import (
 
 
 def test_unified_version_and_provenance_default():
-    assert __version__ == "1.5.2-alpha"
+    assert __version__ == "1.6.0-alpha"
     prov = ProvenanceBlock(model_id="esm2-t6-8m")
     assert prov.model_revision == "unpinned"
 

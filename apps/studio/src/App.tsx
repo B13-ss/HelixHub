@@ -30,6 +30,7 @@ import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { StructureView } from './components/StructureView';
+import { TrainingLabView } from './components/TrainingLabView';
 import { WorkflowView } from './components/WorkflowView';
 import {
   ActiveWorkspaceData,
@@ -417,6 +418,7 @@ export default function App() {
           )}
           {active === 'vertical_ai' && <VerticalAIView />}
           {active === 'models' && <ModelLibraryView />}
+          {active === 'training_lab' && <TrainingLabView />}
           {active === 'projects' && (
             <ProjectsView
               projects={projects}

@@ -7,7 +7,7 @@ Polls `analysis_jobs` for `status = 'queued'` whose `next_retry_at` has elapsed,
 atomically transitions a claimed job to `running` and increments `attempts` via
 conditional UPDATE (safe across multiple worker replicas), recovers stale
 `running` jobs with bounded retries (preventing poison-pill infinite loops),
-and executes `process_analysis_job`.
+and dispatches jobs to their analysis or training runner.
 """
 
 from __future__ import annotations
@@ -32,6 +32,20 @@ DEFAULT_MAX_RETRIES = 3
 DEFAULT_RETRY_BASE_SECONDS = 2.0
 DEFAULT_RETRY_MAX_SECONDS = 60.0
 RECOVERY_INTERVAL_CYCLES = 30
+
+
+async def process_claimed_job(job_id: str) -> None:
+    """Dispatch training to its real trainer while preserving the shared DB queue."""
+    factory = get_session_factory()
+    async with factory() as session:
+        result = await session.execute(select(AnalysisJob.job_type).where(AnalysisJob.id == job_id))
+        job_type = result.scalar_one_or_none()
+    if job_type == "training":
+        from app.training.service import execute_training_job
+
+        await execute_training_job(job_id)
+        return
+    await process_analysis_job(job_id)
 
 
 def compute_backoff_seconds(
@@ -190,7 +204,7 @@ async def run_worker_loop(
                 except asyncio.TimeoutError:
                     continue
                 continue
-            await process_analysis_job(job_id)
+            await process_claimed_job(job_id)
         except Exception:
             logger.exception("Unhandled error in worker loop; backing off before continuing")
             try:

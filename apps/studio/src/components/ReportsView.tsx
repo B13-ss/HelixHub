@@ -22,7 +22,7 @@ export function ReportsView({
       `- **Target:** ${workspace.sequenceLabel} (${workspace.accession})`,
       `- **Organism:** ${workspace.organism}`,
       `- **Generated:** ${new Date().toISOString()}`,
-      `- **Platform:** HelixHub v1.4.0-rc1`,
+      `- **Platform:** HelixHub v1.6.0-alpha`,
       `- **Input SHA-256:** \`${p?.sha256 ?? 'N/A'}\``,
       ``,
     ];
@@ -134,7 +134,7 @@ export function ReportsView({
               downloadFile(
                 JSON.stringify(
                   {
-                    platform: 'HelixHub v1.4.0-rc1',
+                    platform: 'HelixHub v1.6.0-alpha',
                     generatedAt: new Date().toISOString(),
                     target: { label: workspace.sequenceLabel, accession: workspace.accession, organism: workspace.organism },
                     profile: p,
@@ -167,7 +167,7 @@ export function ReportsView({
       {/* Printable Report Surface */}
       <article className="print-surface bg-[#0D0E10] border border-[#1F2124] rounded-lg p-6 lg:p-8 space-y-6 text-sm">
         <header className="border-b border-[#1F2124] pb-5 space-y-1.5">
-          <div className="text-xs font-mono text-[#D1FE17]">HelixHub Reproducible Analysis Report · v1.4.0-rc1</div>
+          <div className="text-xs font-mono text-[#D1FE17]">HelixHub Reproducible Analysis Report · v1.6.0-alpha</div>
           <h2 className="text-2xl font-display font-bold text-[#F7F7F8]">
             {workspace.sequenceLabel} ({workspace.accession})
           </h2>

@@ -13,6 +13,7 @@ export type NavSectionId =
   | 'structure'
   | 'workflows'
   | 'vertical_ai'
+  | 'training_lab'
   | 'models'
   | 'projects'
   | 'reports'
@@ -91,6 +92,7 @@ export const NAV_ITEMS: NavItemSpec[] = [
   { id: 'workflows', label: 'Scientific Workflows', group: 'Automation & AI', implemented: true },
   { id: 'vertical_ai', label: 'Vertical AI Hub', group: 'Automation & AI', implemented: true },
   { id: 'models', label: 'Model Library', group: 'Automation & AI', implemented: true },
+  { id: 'training_lab', label: 'Training Lab', group: 'Automation & AI', implemented: true },
 
   { id: 'genomics', label: 'Genomics', group: 'Planned Domains', implemented: false, releaseTarget: 'v2.0' },
   { id: 'transcriptomics', label: 'Transcriptomics', group: 'Planned Domains', implemented: false, releaseTarget: 'v2.0' },
